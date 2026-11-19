@@ -2222,7 +2222,7 @@ function closeShortsGeneratorModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes) {
+function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes, voiceEngine = "") {
   const emptyBox = document.getElementById("shorts-empty-preview");
   const resultBox = document.getElementById("shorts-result-box");
   const resultBadge = document.getElementById("shorts-result-badge");
@@ -2251,10 +2251,12 @@ function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes) {
   if (metaPills) {
     const durText = duration ? `${Number(duration).toFixed(1)} sn / ≤60 sn` : "≤60 sn";
     const sizeText = formatFileSizeMb(sizeBytes);
+    const voicePill = voiceEngine ? `<span class="shorts-pill">🎙️ ${escapeShortHtml(voiceEngine)}</span>` : "";
     metaPills.innerHTML = `
       <span class="shorts-pill">⏱️ ${durText}</span>
       <span class="shorts-pill">📐 1080×1920 (9:16)</span>
       <span class="shorts-pill">💾 ${sizeText}</span>
+      ${voicePill}
     `;
   }
 }
@@ -2267,12 +2269,14 @@ async function generateRouteShortVideo() {
 
   const filenameInput = document.getElementById("shorts-filename-input");
   const audioSelect = document.getElementById("shorts-audio-mode");
+  const voiceSelect = document.getElementById("shorts-voice-preset");
   const pronSelect = document.getElementById("shorts-pronunciation-mode");
   const btn = document.getElementById("btn-generate-shorts");
   const loading = document.getElementById("shorts-gen-loading");
 
   const customFilename = filenameInput ? filenameInput.value.trim() : "";
   const audioMode = audioSelect ? audioSelect.value : "voice_and_music";
+  const voicePreset = voiceSelect ? voiceSelect.value : "zephyr_cheerful";
   const pronunciationMode = pronSelect ? pronSelect.value : "phonetic_tr";
 
   if (btn) btn.disabled = true;
@@ -2284,6 +2288,7 @@ async function generateRouteShortVideo() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         audio_mode: audioMode,
+        voice_preset: voicePreset,
         pronunciation_mode: pronunciationMode,
         custom_filename: customFilename || null,
         max_duration: 58.0
@@ -2292,7 +2297,7 @@ async function generateRouteShortVideo() {
 
     if (res.ok && res.data && res.data.success) {
       const d = res.data;
-      playShortInModal(d.stream_url, d.filename, d.file_path, d.duration, d.size_bytes);
+      playShortInModal(d.stream_url, d.filename, d.file_path, d.duration, d.size_bytes, d.voice_engine_used || "");
       const badge = document.getElementById("shorts-result-badge");
       if (badge) {
         badge.innerText = d.audio_fallback_note

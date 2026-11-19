@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from scripts.neural_tts import synthesize_gemini_tts, VOICE_PRESETS, resolve_voice_preset
 from scripts.pronunciation import analyze_and_prepare_narration, preview_route_pronunciations
 
 CONTENT_DIR = BASE_DIR / "content"
@@ -349,7 +350,6 @@ def parse_route_for_shorts(route_id):
                 epigraph = truncate_sentence(s, 125)
                 break
 
-    passport_rows = _extract_passport_rows(body, meta)
     sections = _extract_sections(body)
     tip_text = _extract_tip(body)
 
@@ -362,39 +362,22 @@ def parse_route_for_shorts(route_id):
 
     scenes = []
 
-    # Scene 1: Intro
-    intro_narration = f"{country}. {short_title}."
+    # Scene 1: Intro (directly to visual highlights — no Rota Pasaportu slide)
     if epigraph:
-        intro_narration = f"{short_title}. {truncate_sentence(epigraph, 110)}"
+        intro_narration = f"Hazır mısınız? {short_title}! {truncate_sentence(epigraph, 100)}"
+    else:
+        intro_narration = f"Hazır mısınız? {short_title}! Rayların ötesinde unutulmaz bir serüven!"
     scenes.append({
         "kind": "intro",
         "badge": tr_upper(country),
         "headline": title,
         "body": epigraph or "Rayların ötesinde unutulmaz bir demiryolu serüveni.",
         "rows": [],
-        "narration": truncate_sentence(intro_narration, 140),
+        "narration": truncate_sentence(intro_narration, 145),
         "base_duration": 5.5,
     })
 
-    # Scene 2: Passport
-    passport_bits = [f"{k}: {v}" for k, v in passport_rows[:3]]
-    if duration_meta and not any("süre" in k.lower() for k, _ in passport_rows[:2]):
-        passport_nar = f"Rota pasaportu. {duration_meta}. " + (passport_bits[0] if passport_bits else "")
-    else:
-        passport_nar = "Rota pasaportu. " + ". ".join(passport_bits[:2])
-    if locomotive_meta and len(passport_nar) < 95:
-        passport_nar += f". {locomotive_meta}"
-    scenes.append({
-        "kind": "passport",
-        "badge": "ROTA PASAPORTU",
-        "headline": short_title,
-        "body": "",
-        "rows": passport_rows[:4],
-        "narration": truncate_sentence(passport_nar, 145),
-        "base_duration": 6.5,
-    })
-
-    # Scenes 3-5: Up to 3 highlights
+    # Scenes 2-4: Up to 3 lively stop highlights
     highlight_candidates = sections[:3]
     for idx, sec in enumerate(highlight_candidates, start=1):
         summary = truncate_sentence(" ".join(sec["paras"][:2]), 135)
@@ -404,7 +387,7 @@ def parse_route_for_shorts(route_id):
             "headline": truncate_sentence(sec["heading"], 60).rstrip("."),
             "body": summary,
             "rows": [],
-            "narration": truncate_sentence(f"{sec['heading']}. {summary}", 145),
+            "narration": truncate_sentence(f"{sec['heading']}! {summary}", 145),
             "base_duration": 7.5,
         })
 
@@ -416,18 +399,18 @@ def parse_route_for_shorts(route_id):
             "headline": "Yolculuk İpucu",
             "body": tip_text,
             "rows": [],
-            "narration": truncate_sentence(f"Yolculuk ipucu. {tip_text}", 140),
+            "narration": truncate_sentence(f"Küçük bir gezgin tüyosu! {tip_text}", 140),
             "base_duration": 7.0,
         })
 
-    # Outro Scene
+    # Scene 5: Outro Scene
     scenes.append({
         "kind": "outro",
         "badge": "LOCOMOTION",
         "headline": "LOCOMOTION",
         "body": short_title,
         "rows": [],
-        "narration": "Detaylı rota rehberi ve interaktif harita için LocoMotion'ı ziyaret edin.",
+        "narration": "Bu eşsiz tren yolculuğunun tüm detayları ve haritası için LocoMotion'ı mutlaka ziyaret edin!",
         "base_duration": 5.5,
     })
 
@@ -596,32 +579,6 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
         cur_y += 28
         _draw_lines(draw, quote_lines, safe_x, cur_y, f_quote, muted_cream, line_gap=10)
 
-    elif kind == "passport":
-        card_top = 800
-        card_bottom = 1560
-        draw.rounded_rectangle([safe_x, card_top, safe_right, card_bottom], radius=22, fill=card_bg, outline=gold, width=3)
-        draw.rectangle([safe_x, card_top + 28, safe_x + 8, card_bottom - 28], fill=gold)
-
-        inner_x = safe_x + 42
-        inner_w = safe_w - 76
-        cur_y = _draw_pill(
-            draw, inner_x, card_top + 36, scene["badge"], f_pill,
-            (200, 150, 62, 240), (244, 216, 158, 255), (17, 36, 34, 255),
-        ) + 24
-
-        sub_lines = _wrap_text(draw, scene["headline"], load_font("serif_bold", 38), inner_w, max_lines=2)
-        cur_y = _draw_lines(draw, sub_lines, inner_x, cur_y, load_font("serif_bold", 38), cream, line_gap=6) + 22
-        draw.line([(inner_x, cur_y), (safe_right - 36, cur_y)], fill=(200, 150, 62, 110), width=2)
-        cur_y += 24
-
-        for k, v in scene.get("rows", [])[:4]:
-            if cur_y > card_bottom - 110:
-                break
-            draw.text((inner_x, cur_y), tr_upper(k), font=f_lbl, fill=(224, 180, 96, 255))
-            cur_y += 32
-            val_lines = _wrap_text(draw, v, f_val, inner_w, max_lines=2)
-            cur_y = _draw_lines(draw, val_lines, inner_x, cur_y, f_val, cream, line_gap=6) + 18
-
     elif kind == "highlight":
         inner_x = safe_x + 40
         inner_w = safe_w - 72
@@ -744,19 +701,66 @@ def _fetch_google_tts_bytes(text, tl_code="tr"):
     return bytes(raw_bytes) if len(raw_bytes) >= 500 else None
 
 
-def synthesize_scene_tts(text, out_mp3, country="", title="", pronunciation_mode="phonetic_tr"):
-    """Synthesize scene narration with language-aware native pronunciation; returns (duration, prep)."""
+def _master_vocal_mp3(raw_bytes, out_path, is_neural=True, fallback_rubberband=None):
+    """Apply bright, lively vocal mastering via ffmpeg and write final MP3."""
+    raw_file = out_path.parent / f"{out_path.stem}_raw.mp3"
+    raw_file.write_bytes(raw_bytes)
+    rb_filter = fallback_rubberband or "rubberband=tempo=1.12:pitch=1.08:formant=preserved"
+    af = (
+        "highpass=f=85,treble=g=1.5:f=5000,dynaudnorm=f=150:g=9"
+        if is_neural
+        else f"{rb_filter},treble=g=2.5:f=4000,equalizer=f=2800:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=11"
+    )
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-i", str(raw_file),
+        "-af", af,
+        "-c:a", "libmp3lame", "-b:a", "128k",
+        str(out_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0 or not out_path.exists() or out_path.stat().st_size < 400:
+        out_path.write_bytes(raw_bytes)
+    return _probe_media(out_path).get("duration", 0.0)
+
+
+def synthesize_scene_tts(
+    text,
+    out_mp3,
+    country="",
+    title="",
+    pronunciation_mode="phonetic_tr",
+    voice_preset="zephyr_cheerful",
+):
+    """Synthesize lively scene narration (Gemini Native Neural first, buoyant rubberband Google TTS fallback)."""
+    voice_preset = resolve_voice_preset(voice_preset)
+    cfg = VOICE_PRESETS[voice_preset]
+    rb_filter = cfg["fallback_rubberband"]
+
     prep = analyze_and_prepare_narration(
         text,
         country=country,
         title=title,
         mode=pronunciation_mode,
-        use_gemini=(pronunciation_mode == "phonetic_tr"),
+        use_gemini=False,
     )
 
     out_path = Path(out_mp3)
 
-    # Multilingual mode: synthesize each language span in its native voice and concatenate cleanly
+    # Primary path: Gemini Native Neural TTS (natively multilingual & cheerful style-steered)
+    ok_gemini, eng_label = synthesize_gemini_tts(
+        prep["original"],
+        out_path,
+        preset=voice_preset,
+        foreign_terms=prep.get("replacements", []),
+        pronunciation_mode=pronunciation_mode,
+    )
+    if ok_gemini:
+        dur = _probe_media(out_path).get("duration", 0.0)
+        if dur > 0.2:
+            return dur, prep, eng_label
+
+    # Fallback path: Google Translate TTS + formant-preserved upbeat rubberband mastering
     segments = prep.get("segments", [])
     if pronunciation_mode == "multilingual_tts" and len(segments) > 1:
         seg_files = []
@@ -767,7 +771,7 @@ def synthesize_scene_tts(text, out_mp3, country="", title="", pronunciation_mode
                 ok_multi = False
                 break
             seg_path = out_path.parent / f"{out_path.stem}_seg_{idx}.mp3"
-            seg_path.write_bytes(seg_bytes)
+            _master_vocal_mp3(seg_bytes, seg_path, is_neural=False, fallback_rubberband=rb_filter)
             seg_files.append(seg_path)
 
         if ok_multi and len(seg_files) > 1:
@@ -795,31 +799,27 @@ def synthesize_scene_tts(text, out_mp3, country="", title="", pronunciation_mode
             if res.returncode == 0:
                 dur = _probe_media(out_path).get("duration", 0.0)
                 if dur > 0.2:
-                    return dur, prep
+                    return dur, prep, "Google TTS (Canlı Formant)"
 
-    # Phonetic Turkish single-speaker default (or clean fallback from multilingual failure)
     tr_bytes = _fetch_google_tts_bytes(prep["spoken_tr"], tl_code="tr")
     if not tr_bytes:
-        return None, prep
-    out_path.write_bytes(tr_bytes)
-    dur = _probe_media(out_path).get("duration", 0.0)
-    return (dur if dur > 0.2 else None), prep
+        return None, prep, None
+    dur = _master_vocal_mp3(tr_bytes, out_path, is_neural=False, fallback_rubberband=rb_filter)
+    return (dur if dur > 0.2 else None), prep, "Google TTS (Canlı Formant)"
 
 
 def generate_ambient_music(total_dur, out_wav, volume=0.18):
-    """Synthesize warm cinematic Dmaj7-A-Bm7-Gmaj7 travel pad stereo WAV via ffmpeg."""
-    # Avoid commas inside aevalsrc expressions cleanly by escaping with \,
-    # Cycle 4 chords every 4s using floor(t/4) modulo logic via trig envelope
+    """Synthesize bright, uplifting D-major travel underscore stereo WAV via ffmpeg."""
     pad_expr = (
-        "0.28*sin(2*PI*146.83*t)*(0.5+0.5*cos(PI*t/4))"
-        "+0.22*sin(2*PI*220.00*t)*(0.65+0.35*sin(PI*t/4))"
-        "+0.18*sin(2*PI*277.18*t)*(0.5+0.5*sin(PI*t/8))"
-        "+0.16*sin(2*PI*293.66*t)*(0.5+0.5*cos(PI*t/8))"
-        "+0.12*sin(2*PI*329.63*t)*(0.5+0.5*sin(PI*t/6))"
-        "+0.10*sin(2*PI*369.99*t)*(0.5+0.5*cos(PI*t/6))"
+        "0.22*sin(2*PI*146.83*t)*(0.55+0.45*cos(PI*t/4))"
+        "+0.18*sin(2*PI*220.00*t)*(0.60+0.40*sin(2*PI*t/2))"
+        "+0.16*sin(2*PI*293.66*t)*(0.65+0.35*sin(2*PI*2*t))"
+        "+0.14*sin(2*PI*369.99*t)*(0.60+0.40*cos(PI*t/2))"
+        "+0.11*sin(2*PI*440.00*t)*(0.55+0.45*sin(2*PI*t))"
+        "+0.08*sin(2*PI*587.33*t)*(0.50+0.50*cos(2*PI*t))"
     )
-    fade_out_start = max(0.5, total_dur - 2.2)
-    af = f"lowpass=f=850,aecho=0.8:0.85:180:0.25,afade=t=in:st=0:d=1.5,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume={volume:.3f}"
+    fade_out_start = max(0.5, total_dur - 2.0)
+    af = f"lowpass=f=1900,aecho=0.8:0.78:140:0.22,afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=2.0,volume={volume:.3f}"
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "lavfi", "-i", f"aevalsrc={pad_expr}:c=stereo:s=44100:d={total_dur:.2f}",
@@ -849,7 +849,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
     speech_clips = [sc.get("tts_path") for sc in scenes if sc.get("tts_path")]
 
     if audio_mode == "voice_and_music" and speech_clips:
-        generate_ambient_music(total_dur, music_wav, volume=0.075)
+        generate_ambient_music(total_dur, music_wav, volume=0.085)
         inputs = ["-i", str(music_wav)]
         filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
         mix_labels = ["[mus]"]
@@ -905,18 +905,21 @@ def generate_route_short(
     custom_filename=None,
     max_duration=DEFAULT_MAX_DURATION,
     pronunciation_mode="phonetic_tr",
+    voice_preset="zephyr_cheerful",
 ):
     """Generate a vertical 1080x1920 Shorts .mp4 video saved under exports/shorts/."""
     if audio_mode not in ("voice_and_music", "music", "silent"):
         audio_mode = "voice_and_music"
     if pronunciation_mode not in ("phonetic_tr", "multilingual_tts"):
         pronunciation_mode = "phonetic_tr"
+    voice_preset = resolve_voice_preset(voice_preset)
     cap_dur = min(float(max_duration or DEFAULT_MAX_DURATION), 59.0)
 
     story = parse_route_for_shorts(route_id)
     scenes = story["scenes"]
     n_scenes = len(scenes)
     pron_summary = preview_route_pronunciations(story)
+    voice_engines = []
 
     SHORTS_DIR.mkdir(parents=True, exist_ok=True)
     filename = make_short_title_filename(story["title"], fallback_id=route_id, custom_name=custom_filename)
@@ -925,17 +928,20 @@ def generate_route_short(
     with tempfile.TemporaryDirectory(prefix="locomotion_shorts_") as tmp_dir:
         tmp = Path(tmp_dir)
 
-        # 1. Optional language-aware TTS synthesis per scene
+        # 1. Optional lively Neural TTS synthesis per scene
         if audio_mode == "voice_and_music":
             for i, sc in enumerate(scenes):
                 mp3_path = tmp / f"tts_{i}.mp3"
-                tts_dur, _ = synthesize_scene_tts(
+                tts_dur, _, engine_used = synthesize_scene_tts(
                     sc["narration"],
                     mp3_path,
                     country=story["country"],
                     title=story["title"],
                     pronunciation_mode=pronunciation_mode,
+                    voice_preset=voice_preset,
                 )
+                if engine_used:
+                    voice_engines.append(engine_used)
                 if tts_dur:
                     sc["tts_path"] = mp3_path
                     sc["tts_dur"] = tts_dur
@@ -1071,6 +1077,12 @@ def generate_route_short(
         "audio_mode_used": effective_audio_mode,
         "audio_fallback_note": fallback_note,
         "pronunciation_mode": pronunciation_mode,
+        "voice_preset": voice_preset,
+        "voice_engine_used": (
+            max(set(voice_engines), key=voice_engines.count)
+            if voice_engines
+            else ("Fon Müziği" if effective_audio_mode == "music" else "Sessiz")
+        ),
         "detected_languages": pron_summary.get("detected_languages", []),
         "pronunciation_replacements": pron_summary.get("replacements", []),
     }
@@ -1107,6 +1119,7 @@ if __name__ == "__main__":
     parser.add_argument("route_id", help="content/routes/ altındaki rota klasör adı")
     parser.add_argument("--audio", default="voice_and_music", choices=["voice_and_music", "music", "silent"])
     parser.add_argument("--pronunciation", default="phonetic_tr", choices=["phonetic_tr", "multilingual_tts"])
+    parser.add_argument("--voice", default="zephyr_cheerful", choices=list(VOICE_PRESETS.keys()))
     parser.add_argument("--name", default=None, help="Özel dosya adı")
     parser.add_argument("--max-duration", type=float, default=DEFAULT_MAX_DURATION)
     args = parser.parse_args()
@@ -1117,5 +1130,6 @@ if __name__ == "__main__":
         custom_filename=args.name,
         max_duration=args.max_duration,
         pronunciation_mode=args.pronunciation,
+        voice_preset=args.voice,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -599,6 +599,7 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
             custom_filename = body.get("custom_filename")
             max_duration = body.get("max_duration", 58.0)
             pronunciation_mode = body.get("pronunciation_mode", "phonetic_tr")
+            voice_preset = body.get("voice_preset", "zephyr_cheerful")
             try:
                 res = generate_route_short(
                     route_id,
@@ -606,6 +607,7 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
                     custom_filename=custom_filename,
                     max_duration=max_duration,
                     pronunciation_mode=pronunciation_mode,
+                    voice_preset=voice_preset,
                 )
                 self.send_json(res)
             except FileNotFoundError as e:
