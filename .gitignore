@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .active_port
+exports/
+*.mp4
+

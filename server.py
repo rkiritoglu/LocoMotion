@@ -10,6 +10,7 @@ import socketserver
 import json
 import os
 import re
+import sys
 import urllib.parse
 import urllib.request
 import subprocess
@@ -19,6 +20,11 @@ import random
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from scripts.shorts_generator import generate_route_short, list_generated_shorts, SHORTS_DIR
+
 CONTENT_DIR = BASE_DIR / "content"
 ROUTES_DIR = CONTENT_DIR / "routes"
 CONFIG_FILE = BASE_DIR / "config.json"
@@ -234,6 +240,70 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
 
         if path == "/api/routes":
             self.send_json({"routes": build_routes_catalog(include_markdown=True)})
+            return
+
+        elif path == "/api/shorts":
+            self.send_json({"shorts": list_generated_shorts(), "shorts_dir": str(SHORTS_DIR)})
+            return
+
+        elif path.startswith("/api/shorts/file/"):
+            encoded_name = path[len("/api/shorts/file/"):]
+            filename = urllib.parse.unquote(encoded_name).strip("/")
+            shorts_root = SHORTS_DIR.resolve()
+            target_file = (shorts_root / filename).resolve()
+            if not filename or target_file.parent != shorts_root or not target_file.is_file():
+                self.send_json({"error": "Shorts videosu bulunamadı"}, 404)
+                return
+
+            file_size = target_file.stat().st_size
+            range_header = self.headers.get("Range")
+            start, end = 0, file_size - 1
+            status = 200
+
+            if range_header and range_header.startswith("bytes="):
+                spec = range_header.replace("bytes=", "", 1).split(",")[0].strip()
+                if "-" in spec:
+                    s_part, e_part = spec.split("-", 1)
+                    if s_part.strip():
+                        start = max(0, int(s_part.strip()))
+                    elif e_part.strip():
+                        suffix_len = int(e_part.strip())
+                        start = max(0, file_size - suffix_len)
+                    if s_part.strip() and e_part.strip():
+                        end = min(file_size - 1, int(e_part.strip()))
+                    if start > end or start >= file_size:
+                        self.send_response(416)
+                        self.send_cors_headers()
+                        self.send_header("Content-Range", f"bytes */{file_size}")
+                        self.end_headers()
+                        return
+                    status = 206
+
+            chunk_len = (end - start) + 1
+            self.send_response(status)
+            self.send_cors_headers()
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(chunk_len))
+            if status == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+            qs = urllib.parse.parse_qs(parsed.query)
+            if qs.get("download"):
+                self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{urllib.parse.quote(target_file.name)}")
+            self.end_headers()
+
+            try:
+                with open(target_file, "rb") as f:
+                    f.seek(start)
+                    remaining = chunk_len
+                    while remaining > 0:
+                        buf = f.read(min(65536, remaining))
+                        if not buf:
+                            break
+                        self.wfile.write(buf)
+                        remaining -= len(buf)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             return
 
         elif path.startswith("/api/routes/") and path.endswith("/images"):
@@ -512,6 +582,25 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json({"error": "Görsel kaydedilemedi. Lütfen geçerli bir resim yapıştırın veya yükleyin."}, 400)
             return
 
+        elif path.startswith("/api/routes/") and path.endswith("/generate-short"):
+            route_id = path.split("/")[3]
+            audio_mode = body.get("audio_mode", "voice_and_music")
+            custom_filename = body.get("custom_filename")
+            max_duration = body.get("max_duration", 58.0)
+            try:
+                res = generate_route_short(
+                    route_id,
+                    audio_mode=audio_mode,
+                    custom_filename=custom_filename,
+                    max_duration=max_duration,
+                )
+                self.send_json(res)
+            except FileNotFoundError as e:
+                self.send_json({"success": False, "error": str(e)}, 404)
+            except Exception as e:
+                self.send_json({"success": False, "error": f"Shorts videosu oluşturulamadı: {e}"}, 500)
+            return
+
         elif path.startswith("/api/routes/"):
             parts = path.split("/")
             route_id = parts[3]
@@ -667,7 +756,23 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({"success": True, "deleted": before_len > len(data["suggestions"])})
             return
 
+        elif path.startswith("/api/shorts/file/"):
+            encoded_name = path[len("/api/shorts/file/"):]
+            filename = urllib.parse.unquote(encoded_name).strip("/")
+            shorts_root = SHORTS_DIR.resolve()
+            target_file = (shorts_root / filename).resolve()
+            if filename and target_file.parent == shorts_root and target_file.is_file():
+                target_file.unlink()
+                self.send_json({"success": True, "message": f"{filename} silindi"})
+            else:
+                self.send_json({"error": "Shorts videosu bulunamadı"}, 404)
+            return
+
         self.send_json({"error": "Endpoint not found"}, 404)
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
 
 def find_available_port(start_port=8080, max_attempts=30):
     for p in range(start_port, start_port + max_attempts):
@@ -682,7 +787,6 @@ def find_available_port(start_port=8080, max_attempts=30):
 
 def run():
     sync_routes_manifest()
-    socketserver.TCPServer.allow_reuse_address = True
     desired_port = int(os.environ.get("PORT", 8080))
     port = find_available_port(desired_port)
     
@@ -691,7 +795,7 @@ def run():
     except Exception:
         pass
 
-    with socketserver.TCPServer(("", port), LocoMotionHandler) as httpd:
+    with ThreadingHTTPServer(("", port), LocoMotionHandler) as httpd:
         print("\n" + "=" * 60)
         print("🚂 LocoMotion Yerel Sunucusu Başarıyla Başlatıldı!")
         print(f"👉 Siteyi Açın:        http://localhost:{port}")

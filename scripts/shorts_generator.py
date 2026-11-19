@@ -1,0 +1,1033 @@
+#!/usr/bin/env python3
+"""
+LocoMotion Shorts Video Generator
+Generates vertical (1080x1920) <= 60s YouTube Shorts summary videos for any route
+using Pillow editorial overlays, ffmpeg Ken Burns motion, ambient travel audio,
+and optional Turkish narration.
+"""
+
+from html import unescape
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+CONTENT_DIR = BASE_DIR / "content"
+ROUTES_DIR = CONTENT_DIR / "routes"
+SHORTS_DIR = BASE_DIR / "exports" / "shorts"
+
+VIDEO_WIDTH = 1080
+VIDEO_HEIGHT = 1920
+BG_WIDTH = 1200
+BG_HEIGHT = 2134
+FPS = 25
+XFADE_DUR = 0.5
+DEFAULT_MAX_DURATION = 58.0
+
+FONT_PATHS = {
+    "serif_bold": "/usr/share/fonts/google-noto/NotoSerif-Bold.ttf",
+    "serif_italic": "/usr/share/fonts/google-noto/NotoSerif-Italic.ttf",
+    "sans_bold": "/usr/share/fonts/google-noto/NotoSans-Bold.ttf",
+    "sans_semibold": "/usr/share/fonts/google-noto/NotoSans-SemiBold.ttf",
+    "sans_regular": "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+}
+
+FILLER_TAILS_RE = re.compile(
+    r"(?:\s+ile\s+(?:zamanda\s+yolculuk|zaman\s+yolculuğu|norveç\s+masalı|"
+    r"isviçre'?den\s+italya'?ya|kanada\s+kanyonları|alplerin\s+kalbine\s+yolculuk|"
+    r"paris'?ten\s+istanbul'?a))+$",
+    flags=re.IGNORECASE,
+)
+
+
+def tr_upper(text):
+    """Uppercase text following Turkish dotted/dotless 'i' rules."""
+    return (text or "").replace("i", "İ").replace("ı", "I").upper()
+
+
+def load_font(role, size):
+    """Load Noto font for given role/size with safe fallback."""
+    path = FONT_PATHS.get(role)
+    if path and Path(path).exists():
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            pass
+    for fallback in FONT_PATHS.values():
+        if Path(fallback).exists():
+            try:
+                return ImageFont.truetype(fallback, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def clean_text_for_font(text):
+    """Normalize HTML entities, whitespace, arrows, and remove unsupported color emojis."""
+    s = unescape(text or "")
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = re.sub(r"\*{1,3}|_{1,2}|`+", "", s)
+    s = s.replace("\u2794", " — ").replace("\u2192", " — ")
+    # Keep Basic Latin, Latin-1/Ext-A/Ext-B (Turkish chars) and supported typographic punctuation
+    kept = []
+    for ch in s:
+        cp = ord(ch)
+        if (
+            0x0020 <= cp <= 0x024F
+            or 0x1E00 <= cp <= 0x1EFF
+            or cp in (0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026)
+        ):
+            kept.append(ch)
+        elif ch in ("\n", "\r", "\t"):
+            kept.append(" ")
+    cleaned = re.sub(r"\s+", " ", "".join(kept)).strip()
+    return cleaned
+
+
+def make_short_title_filename(title, fallback_id="rota-shorts", custom_name=None):
+    """Build a clean UTF-8 .mp4 filename from the short article title (or custom override)."""
+    raw = (custom_name or "").strip()
+    if raw:
+        if raw.lower().endswith(".mp4"):
+            raw = raw[:-4].strip()
+        core = raw
+    else:
+        src = clean_text_for_font(title)
+        if ":" in src:
+            after_colon = src.split(":", 1)[1].strip()
+            core = after_colon if len(after_colon) >= 6 else src
+        else:
+            core = src
+        stripped = FILLER_TAILS_RE.sub("", core).strip()
+        if len(stripped) >= 8:
+            core = stripped
+
+    safe = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", core)
+    safe = re.sub(r"\s+", " ", safe).strip(" .-_")
+    if len(safe) > 45:
+        cut = safe[:45]
+        if " " in cut:
+            cut = cut.rsplit(" ", 1)[0]
+        safe = cut.strip(" .-_")
+
+    if not safe:
+        safe = re.sub(r'[\\/:*?"<>|\r\n\t]+', "-", fallback_id or "rota-shorts").strip("-") or "rota-shorts"
+
+    return f"{safe}.mp4"
+
+
+def parse_frontmatter(content):
+    """Extract YAML-style frontmatter dict and markdown body."""
+    meta = {}
+    body = content
+    match = re.match(r"^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$", content)
+    if match:
+        raw_meta = match.group(1)
+        body = match.group(2)
+        for line in raw_meta.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or ":" not in line:
+                continue
+            k, v = line.split(":", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if v.startswith("[") and v.endswith("]"):
+                meta[k] = [x.strip().strip('"').strip("'") for x in v[1:-1].split(",") if x.strip()]
+            else:
+                meta[k] = v
+    return meta, body
+
+
+def truncate_sentence(text, max_len=135):
+    """Trim narrative text cleanly to the end of first sentence or word boundary."""
+    t = clean_text_for_font(text)
+    if not t:
+        return ""
+    if len(t) <= max_len:
+        return t
+    # Prefer ending cleanly at first sentence if reasonably informative
+    for punct in (". ", "! ", "? "):
+        idx = t.find(punct)
+        if 35 <= idx <= max_len:
+            return t[: idx + 1].strip()
+    cut = t[:max_len]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:- ") + "..."
+
+
+def _extract_passport_rows(body, meta):
+    """Extract up to 4 crisp (label, value) rows from HTML/Markdown table + frontmatter fallback."""
+    rows = []
+    # 1. HTML table rows
+    for tr_match in re.finditer(r"<tr[^>]*>([\s\S]*?)</tr>", body, flags=re.IGNORECASE):
+        cells = re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", tr_match.group(1), flags=re.IGNORECASE)
+        if len(cells) >= 2:
+            k = clean_text_for_font(cells[0]).rstrip(":")
+            v = clean_text_for_font(cells[1])
+            if k and v and k.lower() not in ("bilgi", "parametre", "özellik"):
+                rows.append((k, truncate_sentence(v, 54)))
+
+    # 2. Markdown table rows if no HTML rows found
+    if not rows:
+        for line in body.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("|") and stripped.endswith("|"):
+                parts = [clean_text_for_font(p).rstrip(":") for p in stripped.strip("|").split("|")]
+                if len(parts) >= 2:
+                    k, v = parts[0], parts[1]
+                    if (
+                        k
+                        and v
+                        and not set(k).issubset({"-", ":"})
+                        and k.lower() not in ("bilgi", "parametre", "özellik")
+                    ):
+                        rows.append((k, truncate_sentence(v, 54)))
+
+    # Frontmatter fallback if still sparse
+    if len(rows) < 2:
+        if meta.get("country"):
+            rows.append(("Bölge", truncate_sentence(meta["country"], 54)))
+        if meta.get("duration"):
+            rows.append(("Mesafe & Süre", truncate_sentence(meta["duration"], 54)))
+        if meta.get("locomotive"):
+            rows.append(("Lokomotif", truncate_sentence(meta["locomotive"], 54)))
+
+    # Keep concise labels and up to 4 most helpful rows
+    compact = []
+    for k, v in rows:
+        k_short = truncate_sentence(k, 24).rstrip(".")
+        v_short = truncate_sentence(v, 54)
+        if k_short and v_short:
+            compact.append((k_short, v_short))
+        if len(compact) == 4:
+            break
+    return compact
+
+
+def _extract_sections(body):
+    """Extract highlight sections from ### subheadings or non-passport ## headings."""
+    # Remove tables and images first so paragraphs cleanly represent story prose
+    cleaned = re.sub(r"<table[\s\S]*?</table>", "\n", body, flags=re.IGNORECASE)
+    cleaned = re.sub(r"!\[[^\]]*\]\([^)]*\)", "\n", cleaned)
+    # Remove italic caption lines directly under images or standalone
+    lines = cleaned.splitlines()
+
+    sections_h3 = []
+    sections_h2 = []
+    cur_h3 = None
+    cur_h2 = None
+
+    skip_h2_keywords = ("pasaport", "heybesi", "pratik", "notlar", "ipuç", "tarih")
+
+    for raw in lines:
+        s = raw.strip()
+        if not s or s == "---" or s.startswith(">") or s.startswith("|"):
+            continue
+        if re.match(r"^\*[^*]+\*$", s):
+            # Standalone italic caption line
+            continue
+
+        m3 = re.match(r"^###\s+(.+)$", s)
+        m2 = re.match(r"^##\s+(.+)$", s)
+        m1 = re.match(r"^#\s+(.+)$", s)
+        if m1:
+            continue
+        if m3:
+            heading = clean_text_for_font(m3.group(1))
+            heading = re.sub(r"^\d+\.\s*", "", heading).strip()
+            cur_h3 = {"heading": heading, "paras": []}
+            sections_h3.append(cur_h3)
+            continue
+        if m2:
+            cur_h3 = None
+            heading = clean_text_for_font(m2.group(1))
+            if any(kw in heading.lower() for kw in skip_h2_keywords):
+                cur_h2 = None
+            else:
+                cur_h2 = {"heading": heading, "paras": []}
+                sections_h2.append(cur_h2)
+            continue
+
+        # Prose / list line
+        if s.startswith("* ") or s.startswith("- "):
+            continue
+        prose = clean_text_for_font(s)
+        if len(prose) < 25:
+            continue
+        if cur_h3 is not None:
+            cur_h3["paras"].append(prose)
+        elif cur_h2 is not None:
+            cur_h2["paras"].append(prose)
+
+    chosen = [s for s in sections_h3 if s["heading"] and s["paras"]]
+    if len(chosen) < 2:
+        # Supplement with H2 sections without duplicating headings
+        seen = {c["heading"] for c in chosen}
+        for s in sections_h2:
+            if s["heading"] and s["paras"] and s["heading"] not in seen:
+                chosen.append(s)
+                seen.add(s["heading"])
+    return chosen
+
+
+def _extract_tip(body):
+    """Extract first practical tip bullet if available."""
+    for line in body.splitlines():
+        s = line.strip()
+        m = re.match(r"^(?:\*|-|\d+\.)\s+(.+)$", s)
+        if m:
+            txt = clean_text_for_font(m.group(1))
+            if len(txt) >= 25:
+                return truncate_sentence(txt, 130)
+    return ""
+
+
+def parse_route_for_shorts(route_id):
+    """Parse route markdown & images into 5-6 structured Shorts story scenes."""
+    route_dir = ROUTES_DIR / route_id
+    index_file = route_dir / "index.md"
+    if not index_file.exists():
+        raise FileNotFoundError(f"'{route_id}' rotası diskte bulunamadı ({index_file}).")
+
+    content = index_file.read_text(encoding="utf-8")
+    meta, body = parse_frontmatter(content)
+
+    raw_title = meta.get("title") or meta.get("route_name") or route_id
+    title = clean_text_for_font(raw_title)
+    country = clean_text_for_font(meta.get("country") or "Dünya Demiryolları")
+    duration_meta = clean_text_for_font(meta.get("duration") or "")
+    locomotive_meta = clean_text_for_font(meta.get("locomotive") or "")
+
+    # Collect valid image files, prioritizing images explicitly placed in the article markdown
+    images_dir = route_dir / "images"
+    valid_images = {}
+    if images_dir.exists():
+        for img in sorted(images_dir.iterdir()):
+            if img.is_file() and not img.name.startswith(".") and img.stat().st_size > 500:
+                valid_images[img.name] = img
+
+    ordered_images = []
+    for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", body):
+        fname = m.group(1).strip().split("/")[-1].split("?")[0]
+        if fname in valid_images and valid_images[fname] not in ordered_images:
+            ordered_images.append(valid_images[fname])
+    for fname, path_obj in valid_images.items():
+        if path_obj not in ordered_images:
+            ordered_images.append(path_obj)
+
+    # Opening blockquote epigraph
+    epigraph = ""
+    quote_lines = []
+    for line in body.splitlines():
+        s = line.strip()
+        if s.startswith(">"):
+            quote_lines.append(s.lstrip("> "))
+        elif quote_lines:
+            break
+    if quote_lines:
+        epigraph = truncate_sentence(" ".join(quote_lines), 125)
+    if not epigraph:
+        # Fallback to first narrative paragraph
+        for line in body.splitlines():
+            s = clean_text_for_font(line)
+            if len(s) >= 40 and not line.strip().startswith("#"):
+                epigraph = truncate_sentence(s, 125)
+                break
+
+    passport_rows = _extract_passport_rows(body, meta)
+    sections = _extract_sections(body)
+    tip_text = _extract_tip(body)
+
+    # Short display title for cards
+    short_title = title
+    if ":" in title:
+        after = title.split(":", 1)[1].strip()
+        if len(after) >= 6:
+            short_title = after
+
+    scenes = []
+
+    # Scene 1: Intro
+    intro_narration = f"{country}. {short_title}."
+    if epigraph:
+        intro_narration = f"{short_title}. {truncate_sentence(epigraph, 110)}"
+    scenes.append({
+        "kind": "intro",
+        "badge": tr_upper(country),
+        "headline": title,
+        "body": epigraph or "Rayların ötesinde unutulmaz bir demiryolu serüveni.",
+        "rows": [],
+        "narration": truncate_sentence(intro_narration, 140),
+        "base_duration": 5.5,
+    })
+
+    # Scene 2: Passport
+    passport_bits = [f"{k}: {v}" for k, v in passport_rows[:3]]
+    if duration_meta and not any("süre" in k.lower() for k, _ in passport_rows[:2]):
+        passport_nar = f"Rota pasaportu. {duration_meta}. " + (passport_bits[0] if passport_bits else "")
+    else:
+        passport_nar = "Rota pasaportu. " + ". ".join(passport_bits[:2])
+    if locomotive_meta and len(passport_nar) < 95:
+        passport_nar += f". {locomotive_meta}"
+    scenes.append({
+        "kind": "passport",
+        "badge": "ROTA PASAPORTU",
+        "headline": short_title,
+        "body": "",
+        "rows": passport_rows[:4],
+        "narration": truncate_sentence(passport_nar, 145),
+        "base_duration": 6.5,
+    })
+
+    # Scenes 3-5: Up to 3 highlights
+    highlight_candidates = sections[:3]
+    for idx, sec in enumerate(highlight_candidates, start=1):
+        summary = truncate_sentence(" ".join(sec["paras"][:2]), 135)
+        scenes.append({
+            "kind": "highlight",
+            "badge": f"0{idx} • ÖNE ÇIKAN DURAK",
+            "headline": truncate_sentence(sec["heading"], 60).rstrip("."),
+            "body": summary,
+            "rows": [],
+            "narration": truncate_sentence(f"{sec['heading']}. {summary}", 145),
+            "base_duration": 7.5,
+        })
+
+    if len(highlight_candidates) < 3 and tip_text:
+        idx = len(highlight_candidates) + 1
+        scenes.append({
+            "kind": "highlight",
+            "badge": f"0{idx} • GEZGİN TÜYOSU",
+            "headline": "Yolculuk İpucu",
+            "body": tip_text,
+            "rows": [],
+            "narration": truncate_sentence(f"Yolculuk ipucu. {tip_text}", 140),
+            "base_duration": 7.0,
+        })
+
+    # Outro Scene
+    scenes.append({
+        "kind": "outro",
+        "badge": "LOCOMOTION",
+        "headline": "LOCOMOTION",
+        "body": short_title,
+        "rows": [],
+        "narration": "Detaylı rota rehberi ve interaktif harita için LocoMotion'ı ziyaret edin.",
+        "base_duration": 5.5,
+    })
+
+    # Assign images cleanly across scenes
+    for i, sc in enumerate(scenes):
+        if ordered_images:
+            sc["image_path"] = ordered_images[i % len(ordered_images)]
+        else:
+            sc["image_path"] = None
+
+    return {
+        "id": route_id,
+        "title": title,
+        "short_title": short_title,
+        "country": country,
+        "scenes": scenes,
+    }
+
+
+def _wrap_text(draw, text, font, max_width, max_lines=4):
+    """Word-wrap text strictly inside max_width pixels using actual glyph measurements."""
+    words = (text or "").split()
+    if not words:
+        return []
+    lines = []
+    cur = words[0]
+    for w in words[1:]:
+        trial = f"{cur} {w}"
+        bbox = draw.textbbox((0, 0), trial, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = w
+            if len(lines) >= max_lines:
+                break
+    if len(lines) < max_lines and cur:
+        lines.append(cur)
+
+    # Ensure last line gets ellipsis if truncated by max_lines or a single giant word exceeds width
+    if len(lines) == max_lines:
+        consumed = sum(len(l.split()) for l in lines)
+        if consumed < len(words):
+            last = lines[-1]
+            while last and (draw.textbbox((0, 0), last + "...", font=font)[2] > max_width):
+                parts = last.split()
+                if len(parts) > 1:
+                    last = " ".join(parts[:-1])
+                else:
+                    last = last[:-1]
+            lines[-1] = last.rstrip(".,;:- ") + "..."
+    return lines
+
+
+def _draw_lines(draw, lines, x, y, font, fill, line_gap=10):
+    """Draw wrapped lines starting at (x, y) and return bottom Y coordinate."""
+    cur_y = y
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_h = max(bbox[3] - bbox[1], font.size if hasattr(font, "size") else 24)
+        draw.text((x, cur_y), line, font=font, fill=fill)
+        cur_y += line_h + line_gap
+    return cur_y
+
+
+def _draw_pill(draw, x, y, text, font, bg_rgba, border_rgba, text_rgba):
+    """Draw a rounded badge pill and return its bottom Y coordinate."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    pad_x, pad_y = 22, 11
+    rect = [x, y, x + tw + pad_x * 2, y + th + pad_y * 2]
+    draw.rounded_rectangle(rect, radius=24, fill=bg_rgba, outline=border_rgba, width=2)
+    draw.text((x + pad_x, y + pad_y - bbox[1]), text, font=font, fill=text_rgba)
+    return rect[3]
+
+
+def prepare_scene_bg(img_path, out_jpg, target_size=(BG_WIDTH, BG_HEIGHT)):
+    """Prepare 1200x2134 RGB aspect-filled photo (or rich emerald gradient fallback)."""
+    tw, th = target_size
+    if img_path and Path(img_path).exists():
+        with Image.open(img_path) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            fitted = ImageOps.fit(im, (tw, th), method=Image.Resampling.LANCZOS, centering=(0.5, 0.45))
+            fitted.save(out_jpg, format="JPEG", quality=92)
+            return
+
+    # Synthetic fallback gradient if route has no photo on disk
+    bg = Image.new("RGB", (tw, th), (21, 50, 48))
+    draw = ImageDraw.Draw(bg)
+    for y in range(th):
+        ratio = y / max(th - 1, 1)
+        r = int(21 * (1 - ratio) + 10 * ratio)
+        g = int(56 * (1 - ratio) + 26 * ratio)
+        b = int(52 * (1 - ratio) + 25 * ratio)
+        draw.line([(0, y), (tw, y)], fill=(r, g, b))
+    bg.save(out_jpg, format="JPEG", quality=92)
+
+
+def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
+    """Render a crisp 1080x1920 RGBA editorial overlay staying within Shorts safe zones."""
+    canvas = Image.new("RGBA", (VIDEO_WIDTH, VIDEO_HEIGHT), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+
+    # Top vignette gradient (y=0..340) & deep lower editorial vignette (y=680..1920)
+    for y in range(340):
+        alpha = int(175 * ((1 - y / 340) ** 1.4))
+        draw.line([(0, y), (VIDEO_WIDTH, y)], fill=(12, 26, 25, alpha))
+
+    grad_start = 680
+    for y in range(grad_start, VIDEO_HEIGHT):
+        t = (y - grad_start) / (VIDEO_HEIGHT - grad_start)
+        alpha = int(min(232, 232 * (t ** 1.15)))
+        draw.line([(0, y), (VIDEO_WIDTH, y)], fill=(11, 25, 24, alpha))
+
+    # Segmented progress bar across top safe area (y=76)
+    bar_x0, bar_x1, bar_y = 64, VIDEO_WIDTH - 64, 76
+    gap = 12
+    seg_w = (bar_x1 - bar_x0 - gap * (total_scenes - 1)) / max(total_scenes, 1)
+    for i in range(total_scenes):
+        sx0 = int(bar_x0 + i * (seg_w + gap))
+        sx1 = int(sx0 + seg_w)
+        fill_col = (200, 150, 62, 240) if i <= scene_idx else (255, 255, 255, 72)
+        draw.rounded_rectangle([sx0, bar_y, sx1, bar_y + 7], radius=4, fill=fill_col)
+
+    # Top brand header well inside top safe zone
+    font_brand = load_font("sans_bold", 25)
+    draw.text((64, 110), "LOCOMOTION  •  DEMİRYOLU KEŞİF", font=font_brand, fill=(244, 235, 217, 230))
+    draw.rectangle([64, 152, 168, 156], fill=(200, 150, 62, 230))
+
+    # Primary Safe Zone Card Bounds (avoiding bottom 330px & right 150px YouTube Shorts chrome)
+    safe_x = 64
+    safe_right = 920
+    safe_w = safe_right - safe_x  # 856 px
+
+    f_pill = load_font("sans_bold", 26)
+    f_h1 = load_font("serif_bold", 64)
+    f_h2 = load_font("serif_bold", 46)
+    f_quote = load_font("serif_italic", 36)
+    f_body = load_font("sans_regular", 33)
+    f_lbl = load_font("sans_bold", 23)
+    f_val = load_font("sans_semibold", 30)
+
+    gold = (200, 150, 62, 255)
+    cream = (250, 247, 240, 255)
+    muted_cream = (224, 218, 206, 245)
+    card_bg = (16, 40, 38, 218)
+
+    kind = scene["kind"]
+
+    if kind == "intro":
+        # Choose fitting title size so title wraps nicely in 2-4 lines
+        title_font = f_h1
+        title_lines = _wrap_text(draw, scene["headline"], title_font, safe_w, max_lines=4)
+        quote_clean = (scene["body"] or "").strip(" \"'“”«»")
+        quote_lines = _wrap_text(draw, f'"{quote_clean}"', f_quote, safe_w, max_lines=4)
+
+        cur_y = 830 if len(title_lines) >= 3 else 880
+        pill_text = truncate_sentence(scene["badge"], 40)
+        cur_y = _draw_pill(
+            draw, safe_x, cur_y, pill_text, f_pill,
+            (200, 150, 62, 240), (244, 216, 158, 255), (17, 36, 34, 255),
+        ) + 26
+        cur_y = _draw_lines(draw, title_lines, safe_x, cur_y, title_font, cream, line_gap=12) + 18
+        draw.rectangle([safe_x, cur_y, safe_x + 120, cur_y + 5], fill=gold)
+        cur_y += 28
+        _draw_lines(draw, quote_lines, safe_x, cur_y, f_quote, muted_cream, line_gap=10)
+
+    elif kind == "passport":
+        card_top = 800
+        card_bottom = 1560
+        draw.rounded_rectangle([safe_x, card_top, safe_right, card_bottom], radius=22, fill=card_bg, outline=gold, width=3)
+        draw.rectangle([safe_x, card_top + 28, safe_x + 8, card_bottom - 28], fill=gold)
+
+        inner_x = safe_x + 42
+        inner_w = safe_w - 76
+        cur_y = _draw_pill(
+            draw, inner_x, card_top + 36, scene["badge"], f_pill,
+            (200, 150, 62, 240), (244, 216, 158, 255), (17, 36, 34, 255),
+        ) + 24
+
+        sub_lines = _wrap_text(draw, scene["headline"], load_font("serif_bold", 38), inner_w, max_lines=2)
+        cur_y = _draw_lines(draw, sub_lines, inner_x, cur_y, load_font("serif_bold", 38), cream, line_gap=6) + 22
+        draw.line([(inner_x, cur_y), (safe_right - 36, cur_y)], fill=(200, 150, 62, 110), width=2)
+        cur_y += 24
+
+        for k, v in scene.get("rows", [])[:4]:
+            if cur_y > card_bottom - 110:
+                break
+            draw.text((inner_x, cur_y), tr_upper(k), font=f_lbl, fill=(224, 180, 96, 255))
+            cur_y += 32
+            val_lines = _wrap_text(draw, v, f_val, inner_w, max_lines=2)
+            cur_y = _draw_lines(draw, val_lines, inner_x, cur_y, f_val, cream, line_gap=6) + 18
+
+    elif kind == "highlight":
+        inner_x = safe_x + 40
+        inner_w = safe_w - 72
+        head_lines = _wrap_text(draw, scene["headline"], f_h2, inner_w, max_lines=2)
+        body_lines = _wrap_text(draw, scene["body"], f_body, inner_w, max_lines=5)
+
+        est_h = 36 + 52 + 24 + len(head_lines) * 58 + 20 + len(body_lines) * 45 + 42
+        card_bottom = 1560
+        card_top = max(840, card_bottom - max(est_h, 360))
+
+        draw.rounded_rectangle([safe_x, card_top, safe_right, card_bottom], radius=22, fill=card_bg, outline=(200, 150, 62, 150), width=2)
+        draw.rounded_rectangle([safe_x, card_top, safe_x + 10, card_bottom], radius=6, fill=gold)
+
+        cur_y = _draw_pill(
+            draw, inner_x, card_top + 34, scene["badge"], f_lbl,
+            (16, 40, 38, 240), gold, (244, 216, 158, 255),
+        ) + 24
+        cur_y = _draw_lines(draw, head_lines, inner_x, cur_y, f_h2, cream, line_gap=8) + 18
+        _draw_lines(draw, body_lines, inner_x, cur_y, f_body, muted_cream, line_gap=11)
+
+    else:  # outro
+        card_top = 700
+        card_bottom = 1480
+        draw.rounded_rectangle([safe_x, card_top, safe_right, card_bottom], radius=26, fill=(14, 34, 32, 224), outline=gold, width=3)
+
+        cx = (safe_x + safe_right) // 2
+        f_outro_big = load_font("serif_bold", 68)
+        f_outro_sub = load_font("serif_italic", 36)
+        f_outro_route = load_font("sans_semibold", 34)
+        f_cta = load_font("sans_bold", 28)
+
+        # Gold ornamental line top
+        draw.rectangle([cx - 90, card_top + 70, cx + 90, card_top + 75], fill=gold)
+
+        b1 = draw.textbbox((0, 0), "LOCOMOTION", font=f_outro_big)
+        draw.text((cx - (b1[2] - b1[0]) // 2, card_top + 115), "LOCOMOTION", font=f_outro_big, fill=cream)
+
+        tag = "Rayların Ötesindeki Dünya"
+        b2 = draw.textbbox((0, 0), tag, font=f_outro_sub)
+        draw.text((cx - (b2[2] - b2[0]) // 2, card_top + 205), tag, font=f_outro_sub, fill=(230, 186, 102, 255))
+
+        draw.line([(safe_x + 80, card_top + 285), (safe_right - 80, card_top + 285)], fill=(200, 150, 62, 120), width=2)
+
+        route_lines = _wrap_text(draw, scene["body"], f_outro_route, safe_w - 100, max_lines=3)
+        ry = card_top + 325
+        for line in route_lines:
+            bl = draw.textbbox((0, 0), line, font=f_outro_route)
+            draw.text((cx - (bl[2] - bl[0]) // 2, ry), line, font=f_outro_route, fill=muted_cream)
+            ry += 46
+
+        cta_text = "Detaylı Rota Rehberi & Harita Sitede"
+        bc = draw.textbbox((0, 0), cta_text, font=f_cta)
+        cw = (bc[2] - bc[0]) + 56
+        cy = card_bottom - 125
+        draw.rounded_rectangle([cx - cw // 2, cy, cx + cw // 2, cy + 62], radius=31, fill=gold)
+        draw.text((cx - (bc[2] - bc[0]) // 2, cy + 14), cta_text, font=f_cta, fill=(16, 36, 34, 255))
+
+    canvas.save(out_png, format="PNG")
+
+
+def _probe_media(file_path):
+    """Inspect duration, width, height, size via ffprobe."""
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration,size:stream=codec_name,width,height",
+        "-of", "json", str(file_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        return {}
+    try:
+        data = json.loads(res.stdout)
+        fmt = data.get("format", {})
+        streams = data.get("streams", [])
+        vstream = next((s for s in streams if s.get("width")), {})
+        return {
+            "duration": float(fmt.get("duration", 0.0)),
+            "size_bytes": int(fmt.get("size", 0) or Path(file_path).stat().st_size),
+            "width": int(vstream.get("width", 0)),
+            "height": int(vstream.get("height", 0)),
+            "video_codec": vstream.get("codec_name", ""),
+        }
+    except Exception:
+        return {}
+
+
+def synthesize_scene_tts(text, out_mp3):
+    """Fetch natural Turkish TTS via Google Translate TTS; return duration or None on failure."""
+    q = clean_text_for_font(text)
+    if not q:
+        return None
+
+    # Split into chunks <= 165 chars cleanly on sentence/word boundaries
+    chunks = []
+    while len(q) > 165:
+        cut = q[:165]
+        split_at = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "), cut.rfind(", "), cut.rfind(" "))
+        if split_at < 40:
+            split_at = 165
+        chunks.append(q[: split_at + 1].strip())
+        q = q[split_at + 1 :].strip()
+    if q:
+        chunks.append(q)
+
+    raw_bytes = bytearray()
+    for ch in chunks:
+        url = (
+            "https://translate.googleapis.com/translate_tts?"
+            + urllib.parse.urlencode({"ie": "UTF-8", "tl": "tr", "client": "tw-ob", "q": ch})
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                part = resp.read()
+                if len(part) < 400:
+                    return None
+                raw_bytes.extend(part)
+        except Exception:
+            return None
+
+    if len(raw_bytes) < 500:
+        return None
+    Path(out_mp3).write_bytes(bytes(raw_bytes))
+    info = _probe_media(out_mp3)
+    dur = info.get("duration", 0.0)
+    return dur if dur > 0.2 else None
+
+
+def generate_ambient_music(total_dur, out_wav, volume=0.18):
+    """Synthesize warm cinematic Dmaj7-A-Bm7-Gmaj7 travel pad stereo WAV via ffmpeg."""
+    # Avoid commas inside aevalsrc expressions cleanly by escaping with \,
+    # Cycle 4 chords every 4s using floor(t/4) modulo logic via trig envelope
+    pad_expr = (
+        "0.28*sin(2*PI*146.83*t)*(0.5+0.5*cos(PI*t/4))"
+        "+0.22*sin(2*PI*220.00*t)*(0.65+0.35*sin(PI*t/4))"
+        "+0.18*sin(2*PI*277.18*t)*(0.5+0.5*sin(PI*t/8))"
+        "+0.16*sin(2*PI*293.66*t)*(0.5+0.5*cos(PI*t/8))"
+        "+0.12*sin(2*PI*329.63*t)*(0.5+0.5*sin(PI*t/6))"
+        "+0.10*sin(2*PI*369.99*t)*(0.5+0.5*cos(PI*t/6))"
+    )
+    fade_out_start = max(0.5, total_dur - 2.2)
+    af = f"lowpass=f=850,aecho=0.8:0.85:180:0.25,afade=t=in:st=0:d=1.5,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume={volume:.3f}"
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "lavfi", "-i", f"aevalsrc={pad_expr}:c=stereo:s=44100:d={total_dur:.2f}",
+        "-af", af,
+        str(out_wav),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"Ortam müziği üretilemedi: {res.stderr.strip()}")
+
+
+def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
+    """Build final stereo AAC/WAV mix respecting audio_mode and strict duration."""
+    out_audio = Path(tmp_dir) / "final_audio.wav"
+    fallback_note = None
+
+    if audio_mode == "silent":
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo:d={total_dur:.2f}",
+            str(out_audio),
+        ]
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        return out_audio, "silent", fallback_note
+
+    music_wav = Path(tmp_dir) / "ambient_music.wav"
+    speech_clips = [sc.get("tts_path") for sc in scenes if sc.get("tts_path")]
+
+    if audio_mode == "voice_and_music" and speech_clips:
+        generate_ambient_music(total_dur, music_wav, volume=0.075)
+        inputs = ["-i", str(music_wav)]
+        filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
+        mix_labels = ["[mus]"]
+
+        in_idx = 1
+        for i, sc in enumerate(scenes):
+            tpath = sc.get("tts_path")
+            if not tpath:
+                continue
+            inputs.extend(["-i", str(tpath)])
+            delay_ms = int((start_offsets[i] + 0.25) * 1000)
+            atempo = sc.get("atempo", 1.0)
+            tempo_chain = f"atempo={atempo:.3f}," if atempo > 1.02 else ""
+            lbl = f"[sp{i}]"
+            filter_parts.append(
+                f"[{in_idx}:a]{tempo_chain}aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,"
+                f"volume=1.35,adelay={delay_ms}|{delay_ms}{lbl}"
+            )
+            mix_labels.append(lbl)
+            in_idx += 1
+
+        mix_str = "".join(mix_labels) + f"amix=inputs={len(mix_labels)}:duration=first:normalize=0,alimiter=limit=0.95[outa]"
+        filter_parts.append(mix_str)
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            *inputs,
+            "-filter_complex", ";".join(filter_parts),
+            "-map", "[outa]",
+            "-t", f"{total_dur:.2f}",
+            str(out_audio),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode == 0:
+            return out_audio, "voice_and_music", fallback_note
+        fallback_note = "Ses miksajı sırasında hata oluştu; fon müziği moduna geçildi."
+
+    if audio_mode == "voice_and_music" and not speech_clips:
+        fallback_note = "Türkçe seslendirme servisine ulaşılamadığı için sinematik fon müziği ile üretildi."
+
+    generate_ambient_music(total_dur, music_wav, volume=0.20)
+    return music_wav, "music", fallback_note
+
+
+def generate_route_short(route_id, audio_mode="voice_and_music", custom_filename=None, max_duration=DEFAULT_MAX_DURATION):
+    """Generate a vertical 1080x1920 Shorts .mp4 video saved under exports/shorts/."""
+    if audio_mode not in ("voice_and_music", "music", "silent"):
+        audio_mode = "voice_and_music"
+    cap_dur = min(float(max_duration or DEFAULT_MAX_DURATION), 59.0)
+
+    story = parse_route_for_shorts(route_id)
+    scenes = story["scenes"]
+    n_scenes = len(scenes)
+
+    SHORTS_DIR.mkdir(parents=True, exist_ok=True)
+    filename = make_short_title_filename(story["title"], fallback_id=route_id, custom_name=custom_filename)
+    target_path = SHORTS_DIR / filename
+
+    with tempfile.TemporaryDirectory(prefix="locomotion_shorts_") as tmp_dir:
+        tmp = Path(tmp_dir)
+
+        # 1. Optional Turkish TTS synthesis per scene
+        if audio_mode == "voice_and_music":
+            for i, sc in enumerate(scenes):
+                mp3_path = tmp / f"tts_{i}.mp3"
+                tts_dur = synthesize_scene_tts(sc["narration"], mp3_path)
+                if tts_dur:
+                    sc["tts_path"] = mp3_path
+                    sc["tts_dur"] = tts_dur
+                    sc["duration"] = max(sc["base_duration"], tts_dur + 1.0)
+                else:
+                    sc["tts_path"] = None
+                    sc["duration"] = sc["base_duration"]
+        else:
+            for sc in scenes:
+                sc["tts_path"] = None
+                sc["duration"] = sc["base_duration"]
+
+        # 2. Enforce strict <= cap_dur total duration (with xfade overlap accounting)
+        raw_total = sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR
+        if raw_total > cap_dur:
+            avail_sum = cap_dur + (n_scenes - 1) * XFADE_DUR
+            scale = avail_sum / sum(sc["duration"] for sc in scenes)
+            for sc in scenes:
+                sc["duration"] = max(3.0, round(sc["duration"] * scale, 2))
+                if sc.get("tts_dur") and sc["tts_dur"] > (sc["duration"] - 0.6):
+                    needed_speed = sc["tts_dur"] / max(sc["duration"] - 0.6, 1.5)
+                    sc["atempo"] = min(1.35, max(1.0, needed_speed))
+
+        total_dur = round(sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR, 2)
+        if total_dur > 59.5:
+            # Final safety trim on outro
+            scenes[-1]["duration"] = max(3.0, round(scenes[-1]["duration"] - (total_dur - 58.0), 2))
+            total_dur = round(sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR, 2)
+
+        # Scene start timestamps considering xfade overlap
+        start_offsets = []
+        cursor = 0.0
+        for sc in scenes:
+            start_offsets.append(cursor)
+            cursor += sc["duration"] - XFADE_DUR
+
+        # 3. Prepare visuals (resized photos + Pillow editorial overlays)
+        ff_inputs = []
+        filter_chains = []
+        for i, sc in enumerate(scenes):
+            bg_jpg = tmp / f"bg_{i}.jpg"
+            ov_png = tmp / f"ov_{i}.png"
+            prepare_scene_bg(sc["image_path"], bg_jpg)
+            render_scene_overlay(sc, i, n_scenes, ov_png)
+
+            dur = sc["duration"]
+            frames = max(int(round(dur * FPS)), 25)
+            ff_inputs.extend(["-i", str(bg_jpg), "-i", str(ov_png)])
+            bg_idx = i * 2
+            ov_idx = i * 2 + 1
+
+            # Alternate smooth zoom-in and zoom-out Ken Burns motion
+            if i % 2 == 0:
+                z_expr = f"min(1.10,1+0.10*on/{frames})"
+            else:
+                z_expr = f"max(1.0,1.10-0.10*on/{frames})"
+
+            filter_chains.append(
+                f"[{bg_idx}:v]zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"d={frames}:s={VIDEO_WIDTH}x{VIDEO_HEIGHT}:fps={FPS},format=rgba[zb{i}];"
+                f"[{ov_idx}:v]format=rgba[ov{i}];"
+                f"[zb{i}][ov{i}]overlay=0:0:eof_action=repeat,settb=AVTB,fps={FPS},format=yuv420p[sc{i}]"
+            )
+
+        # Chain xfade across scenes
+        if n_scenes == 1:
+            filter_chains.append("[sc0]copy[vout]")
+        else:
+            prev = "[sc0]"
+            offset_acc = 0.0
+            for i in range(1, n_scenes):
+                offset_acc += scenes[i - 1]["duration"] - XFADE_DUR
+                out_lbl = "[vout]" if i == (n_scenes - 1) else f"[xf{i}]"
+                filter_chains.append(
+                    f"{prev}[sc{i}]xfade=transition=fade:duration={XFADE_DUR:.2f}:offset={offset_acc:.2f}{out_lbl}"
+                )
+                prev = out_lbl
+
+        # 4. Build mixed audio
+        audio_path, effective_audio_mode, fallback_note = build_mixed_audio(
+            scenes, start_offsets, total_dur, audio_mode, tmp
+        )
+        audio_input_idx = n_scenes * 2
+        ff_inputs.extend(["-i", str(audio_path)])
+
+        # 5. Render final vertical H.264 + AAC .mp4 atomically
+        tmp_mp4 = SHORTS_DIR / f".tmp-{int(time.time())}-{route_id}.mp4"
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            *ff_inputs,
+            "-filter_complex", ";".join(filter_chains),
+            "-map", "[vout]",
+            "-map", f"{audio_input_idx}:a",
+            "-t", f"{total_dur:.2f}",
+            "-c:v", "libopenh264", "-b:v", "3.5M", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart",
+            "-shortest",
+            str(tmp_mp4),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            if tmp_mp4.exists():
+                tmp_mp4.unlink()
+            raise RuntimeError(f"FFmpeg video oluşturma hatası: {res.stderr.strip()}")
+
+        probe = _probe_media(tmp_mp4)
+        if probe.get("width", 0) <= 0 or probe.get("duration", 0.0) < 2.0:
+            if tmp_mp4.exists():
+                tmp_mp4.unlink()
+            raise RuntimeError("Video akışı doğrulanamadı; üretilen MP4 boş görünüyor.")
+
+        tmp_mp4.replace(target_path)
+
+    probe = _probe_media(target_path)
+    actual_dur = round(probe.get("duration") or total_dur, 2)
+    size_bytes = probe.get("size_bytes") or target_path.stat().st_size
+
+    return {
+        "success": True,
+        "route_id": route_id,
+        "title": story["title"],
+        "short_title": story["short_title"],
+        "filename": filename,
+        "file_path": str(target_path),
+        "relative_path": f"exports/shorts/{filename}",
+        "stream_url": f"/api/shorts/file/{urllib.parse.quote(filename)}",
+        "duration": actual_dur,
+        "width": probe.get("width", VIDEO_WIDTH),
+        "height": probe.get("height", VIDEO_HEIGHT),
+        "size_bytes": size_bytes,
+        "scene_count": n_scenes,
+        "audio_mode_used": effective_audio_mode,
+        "audio_fallback_note": fallback_note,
+    }
+
+
+def list_generated_shorts():
+    """Return metadata list of locally saved .mp4 Shorts videos sorted newest-first."""
+    items = []
+    if not SHORTS_DIR.exists():
+        return items
+    files = [f for f in SHORTS_DIR.iterdir() if f.is_file() and f.suffix.lower() == ".mp4" and not f.name.startswith(".")]
+    files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
+    for f in files:
+        st = f.stat()
+        probe = _probe_media(f)
+        items.append({
+            "filename": f.name,
+            "file_path": str(f),
+            "relative_path": f"exports/shorts/{f.name}",
+            "stream_url": f"/api/shorts/file/{urllib.parse.quote(f.name)}",
+            "size_bytes": st.st_size,
+            "updated_at": int(st.st_mtime),
+            "duration": round(probe.get("duration", 0.0), 2),
+            "width": probe.get("width", VIDEO_WIDTH),
+            "height": probe.get("height", VIDEO_HEIGHT),
+        })
+    return items
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="LocoMotion Rota Shorts Video Üretici")
+    parser.add_argument("route_id", help="content/routes/ altındaki rota klasör adı")
+    parser.add_argument("--audio", default="voice_and_music", choices=["voice_and_music", "music", "silent"])
+    parser.add_argument("--name", default=None, help="Özel dosya adı")
+    parser.add_argument("--max-duration", type=float, default=DEFAULT_MAX_DURATION)
+    args = parser.parse_args()
+
+    result = generate_route_short(
+        args.route_id,
+        audio_mode=args.audio,
+        custom_filename=args.name,
+        max_duration=args.max_duration,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))

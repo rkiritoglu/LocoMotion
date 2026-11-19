@@ -2103,3 +2103,262 @@ function insertGeneratedImageToEditor() {
   newCard.scrollIntoView({ behavior: "smooth", block: "center" });
   updateCharCount();
 }
+
+// ==========================================================================
+// 7. YOUTUBE SHORTS (<= 60 SN DİKEY VİDEO) ÜRETİCİ
+// ==========================================================================
+
+let lastGeneratedShortPath = "";
+
+function escapeShortHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function suggestShortFilename(title, fallbackId = "rota-shorts") {
+  let core = (title || "").trim();
+  if (core.includes(":")) {
+    const after = core.split(":").slice(1).join(":").trim();
+    if (after.length >= 6) core = after;
+  }
+  const stripped = core.replace(
+    /(?:\s+ile\s+(?:zamanda\s+yolculuk|zaman\s+yolculuğu|norveç\s+masalı|isviçre'?den\s+italya'?ya|kanada\s+kanyonları|alplerin\s+kalbine\s+yolculuk|paris'?ten\s+istanbul'?a))+$/i,
+    ""
+  ).trim();
+  if (stripped.length >= 8) core = stripped;
+
+  let safe = core
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[ ._-]+|[ ._-]+$/g, "");
+
+  if (safe.length > 45) {
+    const cut = safe.slice(0, 45);
+    const sp = cut.lastIndexOf(" ");
+    safe = (sp > 10 ? cut.slice(0, sp) : cut).replace(/^[ ._-]+|[ ._-]+$/g, "");
+  }
+  return safe || fallbackId || "rota-shorts";
+}
+
+function formatFileSizeMb(bytes) {
+  if (!bytes || bytes <= 0) return "0 MB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+function updateShortsPathPreview() {
+  const input = document.getElementById("shorts-filename-input");
+  const preview = document.getElementById("shorts-path-preview");
+  if (!input || !preview) return;
+
+  let raw = input.value.trim().replace(/\.mp4$/i, "");
+  raw = raw.replace(/[\\/:*?"<>|\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+  const displayName = raw || suggestShortFilename(
+    document.getElementById("meta-title")?.value || currentRouteId,
+    currentRouteId
+  );
+  preview.innerText = `exports/shorts/${displayName}.mp4`;
+}
+
+function openShortsGeneratorModal() {
+  const modal = document.getElementById("shorts-generator-modal");
+  if (!modal) return;
+
+  const routeMeta = routesList.find(r => r.id === currentRouteId);
+  const liveTitle = document.getElementById("meta-title")?.value.trim() || routeMeta?.title || currentRouteId;
+
+  const routeLabel = document.getElementById("shorts-route-label");
+  if (routeLabel) routeLabel.innerText = liveTitle;
+
+  const filenameInput = document.getElementById("shorts-filename-input");
+  if (filenameInput) {
+    filenameInput.value = suggestShortFilename(liveTitle, currentRouteId);
+  }
+  updateShortsPathPreview();
+
+  const loading = document.getElementById("shorts-gen-loading");
+  const btn = document.getElementById("btn-generate-shorts");
+  if (loading) loading.classList.add("hidden");
+  if (btn) btn.disabled = false;
+
+  modal.classList.remove("hidden");
+  loadShortsHistory();
+}
+
+function closeShortsGeneratorModal() {
+  const modal = document.getElementById("shorts-generator-modal");
+  const video = document.getElementById("shorts-preview-video");
+  if (video && !video.paused) {
+    video.pause();
+  }
+  if (modal) modal.classList.add("hidden");
+}
+
+function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes) {
+  const emptyBox = document.getElementById("shorts-empty-preview");
+  const resultBox = document.getElementById("shorts-result-box");
+  const resultBadge = document.getElementById("shorts-result-badge");
+  const video = document.getElementById("shorts-preview-video");
+  const metaPills = document.getElementById("shorts-meta-pills");
+  const savedPathEl = document.getElementById("shorts-saved-path");
+  const downloadLink = document.getElementById("shorts-download-link");
+
+  if (emptyBox) emptyBox.classList.add("hidden");
+  if (resultBox) resultBox.classList.remove("hidden");
+  if (resultBadge) resultBadge.innerText = `🎬 ${filename}`;
+
+  const cacheBustedUrl = `${streamUrl}${streamUrl.includes("?") ? "&" : "?"}t=${Date.now()}`;
+  if (video) {
+    video.src = cacheBustedUrl;
+    video.load();
+  }
+
+  lastGeneratedShortPath = filePath || `exports/shorts/${filename}`;
+  if (savedPathEl) savedPathEl.innerText = lastGeneratedShortPath;
+  if (downloadLink) {
+    downloadLink.href = `${streamUrl}?download=1`;
+    downloadLink.setAttribute("download", filename);
+  }
+
+  if (metaPills) {
+    const durText = duration ? `${Number(duration).toFixed(1)} sn / ≤60 sn` : "≤60 sn";
+    const sizeText = formatFileSizeMb(sizeBytes);
+    metaPills.innerHTML = `
+      <span class="shorts-pill">⏱️ ${durText}</span>
+      <span class="shorts-pill">📐 1080×1920 (9:16)</span>
+      <span class="shorts-pill">💾 ${sizeText}</span>
+    `;
+  }
+}
+
+async function generateRouteShortVideo() {
+  if (!isLocalhost) {
+    showAlert("Shorts video üretimi yerel Python arka uç sunucusu gerektirir (localhost).", "error");
+    return;
+  }
+
+  const filenameInput = document.getElementById("shorts-filename-input");
+  const audioSelect = document.getElementById("shorts-audio-mode");
+  const btn = document.getElementById("btn-generate-shorts");
+  const loading = document.getElementById("shorts-gen-loading");
+
+  const customFilename = filenameInput ? filenameInput.value.trim() : "";
+  const audioMode = audioSelect ? audioSelect.value : "voice_and_music";
+
+  if (btn) btn.disabled = true;
+  if (loading) loading.classList.remove("hidden");
+
+  try {
+    const res = await safeFetchJson(`/api/routes/${currentRouteId}/generate-short`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        audio_mode: audioMode,
+        custom_filename: customFilename || null,
+        max_duration: 58.0
+      })
+    });
+
+    if (res.ok && res.data && res.data.success) {
+      const d = res.data;
+      playShortInModal(d.stream_url, d.filename, d.file_path, d.duration, d.size_bytes);
+      const badge = document.getElementById("shorts-result-badge");
+      if (badge) {
+        badge.innerText = d.audio_fallback_note
+          ? `🎉 Shorts Üretildi (Fon Müziği ile): ${d.filename}`
+          : `🎉 Shorts Üretildi & Yerel Klasöre Kaydedildi: ${d.filename}`;
+      }
+      showAlert(`🎬 Shorts videosu oluşturuldu ve '${d.relative_path}' olarak kaydedildi!`);
+      loadShortsHistory();
+    } else {
+      let msg = res.error || "Video oluşturulamadı";
+      if (res.errorText) {
+        try {
+          const parsed = JSON.parse(res.errorText);
+          msg = parsed.error || msg;
+        } catch (e) {
+          msg = res.errorText;
+        }
+      }
+      showAlert("❌ Shorts Hatası: " + msg, "error");
+    }
+  } catch (err) {
+    showAlert("❌ Bağlantı hatası: " + (err.message || "Sunucuya ulaşılamadı"), "error");
+  } finally {
+    if (loading) loading.classList.add("hidden");
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadShortsHistory() {
+  const listEl = document.getElementById("shorts-history-list");
+  if (!listEl || !isLocalhost) return;
+
+  const res = await safeFetchJson("/api/shorts");
+  if (!res.ok || !res.data || !Array.isArray(res.data.shorts)) {
+    listEl.innerHTML = `<p style="font-size: 0.84rem; color: #64748b;">Yerel liste alınamadı.</p>`;
+    return;
+  }
+
+  const items = res.data.shorts;
+  if (items.length === 0) {
+    listEl.innerHTML = `<p style="font-size: 0.84rem; color: #64748b;">Henüz üretilmiş Shorts videosu yok.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = items.map(item => `
+    <div class="shorts-history-item">
+      <div class="shorts-history-info">
+        <strong title="${escapeShortHtml(item.file_path)}">${escapeShortHtml(item.filename)}</strong>
+        <span>⏱️ ${Number(item.duration || 0).toFixed(1)} sn • 💾 ${formatFileSizeMb(item.size_bytes)}</span>
+      </div>
+      <div class="shorts-history-actions">
+        <button type="button" class="btn-sug-action btn-convert" data-action="play" data-url="${escapeShortHtml(item.stream_url)}" data-name="${escapeShortHtml(item.filename)}" data-path="${escapeShortHtml(item.file_path)}" data-dur="${item.duration || 0}" data-size="${item.size_bytes || 0}">▶ Oynat</button>
+        <button type="button" class="btn-sug-action btn-del" data-action="delete" data-name="${escapeShortHtml(item.filename)}">🗑️</button>
+      </div>
+    </div>
+  `).join("");
+
+  listEl.querySelectorAll("button[data-action='play']").forEach(b => {
+    b.addEventListener("click", () => {
+      playShortInModal(
+        b.getAttribute("data-url"),
+        b.getAttribute("data-name"),
+        b.getAttribute("data-path"),
+        Number(b.getAttribute("data-dur")),
+        Number(b.getAttribute("data-size"))
+      );
+    });
+  });
+
+  listEl.querySelectorAll("button[data-action='delete']").forEach(b => {
+    b.addEventListener("click", () => {
+      deleteShortVideo(b.getAttribute("data-name"));
+    });
+  });
+}
+
+async function deleteShortVideo(filename) {
+  if (!confirm(`'${filename}' yerel Shorts dosyası kalıcı olarak silinsin mi?`)) return;
+  const res = await safeFetchJson(`/api/shorts/file/${encodeURIComponent(filename)}`, {
+    method: "DELETE"
+  });
+  if (res.ok) {
+    showAlert(`🗑️ '${filename}' silindi.`);
+    loadShortsHistory();
+  } else {
+    showAlert("Dosya silinemedi.", "error");
+  }
+}
+
+async function copyShortFilePath() {
+  if (!lastGeneratedShortPath) return;
+  try {
+    await navigator.clipboard.writeText(lastGeneratedShortPath);
+    showAlert("📋 Kayıtlı yerel dosya yolu panoya kopyalandı!");
+  } catch (e) {
+    showAlert("Yol: " + lastGeneratedShortPath);
+  }
+}

@@ -83,6 +83,9 @@
             <button type="button" class="btn btn-ai-draft" onclick="generateAiDraftForCurrentRoute()" title="Bu rota için otomatik taslak yazı ve durak içeriği üret">
               ✨ AI Taslak Üret
             </button>
+            <button type="button" class="btn btn-shorts" onclick="openShortsGeneratorModal()" title="Seçili rota için 60 saniyeyi geçmeyen dikey (9:16) Shorts videosu oluştur">
+              🎬 Shorts Oluştur
+            </button>
             <button type="button" class="btn btn-primary" onclick="saveVisualArticle()" title="Değişiklikleri kaydet ve sitede canlıya al">
               💾 Kaydet & Yayına Al
             </button>
@@ -474,6 +477,97 @@
                 <button type="button" class="btn btn-secondary-sm" onclick="closeAiImageStudioModal()">
                   Editöre Dön & İncele
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shorts Video Generator Modal (<= 60sn Dikey Video Üretici) -->
+  <div id="shorts-generator-modal" class="modal-backdrop hidden">
+    <div class="ai-studio-modal-card shorts-modal-card">
+      <div class="modal-card-header">
+        <div class="modal-title-group">
+          <span class="studio-badge shorts-badge">YOUTUBE SHORTS • 9:16</span>
+          <h2>Rota Özeti Dikey Video (≤ 60 sn) Oluştur</h2>
+        </div>
+        <button type="button" class="btn-modal-close" onclick="closeShortsGeneratorModal()">&times;</button>
+      </div>
+
+      <div class="modal-card-body">
+        <div class="shorts-preview-layout">
+          <!-- Sol Kolon: Ayarlar & Oluştur -->
+          <div class="studio-col">
+            <div class="form-group" style="background: #f8fafc; padding: 12px 14px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 14px;">
+              <label style="margin: 0; font-size: 0.78rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Seçili Gezi Rotası:</label>
+              <div id="shorts-route-label" style="font-weight: 700; color: var(--primary); font-size: 0.96rem; margin-top: 4px;">-</div>
+            </div>
+
+            <div class="form-group">
+              <label for="shorts-filename-input">Kayıt Dosya Adı (Kısa Yazı Başlığı):</label>
+              <input type="text" id="shorts-filename-input" class="admin-input" placeholder="Örn: Jacobite Buharlı Treni" oninput="updateShortsPathPreview()">
+              <small class="helper-text" style="display: block; margin-top: 6px; color: #475569;">
+                Yerel kayıt yolu: <code id="shorts-path-preview" style="background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-weight: 600;">exports/shorts/rota.mp4</code>
+              </small>
+            </div>
+
+            <div class="form-group">
+              <label for="shorts-audio-mode">Seslendirme & Fon Müziği:</label>
+              <select id="shorts-audio-mode" class="admin-select" style="max-width: 100%; width: 100%;">
+                <option value="voice_and_music" selected>🎙️ Türkçe Seslendirme + Sinematik Fon Müziği</option>
+                <option value="music">🎵 Sadece Sinematik Fon Müziği</option>
+                <option value="silent">🔇 Sessiz Video</option>
+              </select>
+            </div>
+
+            <div class="studio-action-box" style="margin-top: 16px;">
+              <button type="button" id="btn-generate-shorts" class="btn btn-shorts" style="width: 100%; justify-content: center; padding: 12px 18px; font-size: 0.96rem;" onclick="generateRouteShortVideo()">
+                🎬 ≤60 sn Shorts Videosunu Üret & Kaydet
+              </button>
+
+              <div id="shorts-gen-loading" class="ai-gen-loading hidden" style="margin-top: 12px;">
+                <div class="spinner"></div>
+                <span>🎞️ Sahneler hazırlanıyor, ses miksleniyor ve dikey (1080×1920) MP4 işleniyor...</span>
+              </div>
+            </div>
+
+            <div style="margin-top: 18px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label class="studio-label" style="margin: 0; font-size: 0.88rem;">📂 Yerel Klasörde Kayıtlı Shorts Videoları</label>
+                <button type="button" class="btn-sug-action" onclick="loadShortsHistory()" title="Listeyi yenile">↻ Yenile</button>
+              </div>
+              <div id="shorts-history-list" class="shorts-history-list">
+                <p style="font-size: 0.84rem; color: #64748b;">Henüz üretilmiş video yok.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sağ Kolon: Dikey Önizleme & Kaydedilen Dosya Bilgisi -->
+          <div class="studio-col">
+            <label class="studio-label">Önizleme & Kayıt Bilgisi</label>
+            <div id="shorts-empty-preview" class="shorts-empty-preview">
+              <span style="font-size: 2.6rem; display: block; margin-bottom: 10px;">📱</span>
+              <strong>1080×1920 Dikey Shorts Önizlemesi</strong>
+              <p style="font-size: 0.85rem; color: #64748b; margin-top: 6px; line-height: 1.5;">
+                Sol taraftan dosya adını kontrol edip <strong>"Shorts Videosunu Üret & Kaydet"</strong> butonuna bastığınızda 60 saniyeyi geçmeyen özet videonuz yereldeki klasöre kaydedilir ve burada oynatılır.
+              </p>
+            </div>
+
+            <div id="shorts-result-box" class="shorts-result-box hidden">
+              <div class="result-badge" id="shorts-result-badge">🎉 Shorts Videosu Üretildi ve Yerel Klasöre Kaydedildi!</div>
+              <div class="shorts-video-frame">
+                <video id="shorts-preview-video" controls playsinline preload="metadata"></video>
+              </div>
+              <div id="shorts-meta-pills" class="shorts-meta-pills"></div>
+              <div class="shorts-path-box">
+                <span style="font-size: 0.76rem; color: #64748b; display: block; margin-bottom: 4px;">Kaydedilen Tam Yerel Yol:</span>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                  <code id="shorts-saved-path" style="flex: 1; font-size: 0.82rem; word-break: break-all;">-</code>
+                  <button type="button" class="btn-sug-action btn-convert" onclick="copyShortFilePath()">📋 Yolu Kopyala</button>
+                  <a id="shorts-download-link" href="#" class="btn-sug-action" style="background: #153230; color: #fff; text-decoration: none;">⬇ İndir</a>
+                </div>
               </div>
             </div>
           </div>
