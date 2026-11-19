@@ -23,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from scripts.shorts_generator import generate_route_short, list_generated_shorts, SHORTS_DIR
+from scripts.shorts_generator import generate_route_short, get_route_shorts_preview, list_generated_shorts, SHORTS_DIR
 
 CONTENT_DIR = BASE_DIR / "content"
 ROUTES_DIR = CONTENT_DIR / "routes"
@@ -315,6 +315,17 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({"images": sorted(images)})
             return
 
+        elif path.startswith("/api/routes/") and path.endswith("/shorts-preview"):
+            route_id = path.split("/")[3]
+            try:
+                preview = get_route_shorts_preview(route_id)
+                self.send_json(preview)
+            except FileNotFoundError as e:
+                self.send_json({"success": False, "error": str(e)}, 404)
+            except Exception as e:
+                self.send_json({"success": False, "error": str(e)}, 500)
+            return
+
         elif path.startswith("/api/routes/"):
             parts = path.split("/")
             route_id = parts[3]
@@ -587,12 +598,14 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
             audio_mode = body.get("audio_mode", "voice_and_music")
             custom_filename = body.get("custom_filename")
             max_duration = body.get("max_duration", 58.0)
+            pronunciation_mode = body.get("pronunciation_mode", "phonetic_tr")
             try:
                 res = generate_route_short(
                     route_id,
                     audio_mode=audio_mode,
                     custom_filename=custom_filename,
                     max_duration=max_duration,
+                    pronunciation_mode=pronunciation_mode,
                 )
                 self.send_json(res)
             except FileNotFoundError as e:

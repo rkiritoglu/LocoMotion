@@ -2185,6 +2185,32 @@ function openShortsGeneratorModal() {
 
   modal.classList.remove("hidden");
   loadShortsHistory();
+  loadShortsPronunciationPreview(currentRouteId);
+}
+
+async function loadShortsPronunciationPreview(routeId) {
+  const box = document.getElementById("shorts-pronunciation-preview");
+  if (!box || !isLocalhost) return;
+  box.innerHTML = `<span style="font-size: 0.78rem; color: #64748b;">Yabancı yer ve hat isimleri analiz ediliyor...</span>`;
+
+  const res = await safeFetchJson(`/api/routes/${routeId}/shorts-preview`);
+  if (!res.ok || !res.data || !res.data.success) {
+    box.innerHTML = `<span style="font-size: 0.78rem; color: #64748b;">Telaffuz analizi hazır (varsayılan akıllı Türkçe spiker).</span>`;
+    return;
+  }
+
+  const langs = (res.data.detected_languages || []).map(l => `<span class="pron-lang-tag">${escapeShortHtml(l.label)}</span>`).join("");
+  const reps = (res.data.replacements || []).slice(0, 8);
+  const chipsHtml = reps.length
+    ? reps.map(r => `<span class="pron-chip" title="${escapeShortHtml(r.lang_label)}">${escapeShortHtml(r.original)} ➔ <strong>${escapeShortHtml(r.phonetic)}</strong></span>`).join("")
+    : `<span style="font-size: 0.78rem; color: #64748b;">Ek yabancı yer adı telaffuzu tespit edilmedi.</span>`;
+
+  box.innerHTML = `
+    <div class="pron-langs-row">
+      <span class="pron-box-title">Tespit Edilen Diller:</span> ${langs || '<span class="pron-lang-tag">Türkçe</span>'}
+    </div>
+    <div class="pron-chips-wrap">${chipsHtml}</div>
+  `;
 }
 
 function closeShortsGeneratorModal() {
@@ -2241,11 +2267,13 @@ async function generateRouteShortVideo() {
 
   const filenameInput = document.getElementById("shorts-filename-input");
   const audioSelect = document.getElementById("shorts-audio-mode");
+  const pronSelect = document.getElementById("shorts-pronunciation-mode");
   const btn = document.getElementById("btn-generate-shorts");
   const loading = document.getElementById("shorts-gen-loading");
 
   const customFilename = filenameInput ? filenameInput.value.trim() : "";
   const audioMode = audioSelect ? audioSelect.value : "voice_and_music";
+  const pronunciationMode = pronSelect ? pronSelect.value : "phonetic_tr";
 
   if (btn) btn.disabled = true;
   if (loading) loading.classList.remove("hidden");
@@ -2256,6 +2284,7 @@ async function generateRouteShortVideo() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         audio_mode: audioMode,
+        pronunciation_mode: pronunciationMode,
         custom_filename: customFilename || null,
         max_duration: 58.0
       })

@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -20,6 +21,11 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from scripts.pronunciation import analyze_and_prepare_narration, preview_route_pronunciations
+
 CONTENT_DIR = BASE_DIR / "content"
 ROUTES_DIR = CONTENT_DIR / "routes"
 SHORTS_DIR = BASE_DIR / "exports" / "shorts"
@@ -702,13 +708,12 @@ def _probe_media(file_path):
         return {}
 
 
-def synthesize_scene_tts(text, out_mp3):
-    """Fetch natural Turkish TTS via Google Translate TTS; return duration or None on failure."""
+def _fetch_google_tts_bytes(text, tl_code="tr"):
+    """Fetch concatenated MP3 bytes from Google Translate TTS for a given language code."""
     q = clean_text_for_font(text)
     if not q:
         return None
 
-    # Split into chunks <= 165 chars cleanly on sentence/word boundaries
     chunks = []
     while len(q) > 165:
         cut = q[:165]
@@ -724,7 +729,7 @@ def synthesize_scene_tts(text, out_mp3):
     for ch in chunks:
         url = (
             "https://translate.googleapis.com/translate_tts?"
-            + urllib.parse.urlencode({"ie": "UTF-8", "tl": "tr", "client": "tw-ob", "q": ch})
+            + urllib.parse.urlencode({"ie": "UTF-8", "tl": tl_code, "client": "tw-ob", "q": ch})
         )
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
         try:
@@ -736,12 +741,69 @@ def synthesize_scene_tts(text, out_mp3):
         except Exception:
             return None
 
-    if len(raw_bytes) < 500:
-        return None
-    Path(out_mp3).write_bytes(bytes(raw_bytes))
-    info = _probe_media(out_mp3)
-    dur = info.get("duration", 0.0)
-    return dur if dur > 0.2 else None
+    return bytes(raw_bytes) if len(raw_bytes) >= 500 else None
+
+
+def synthesize_scene_tts(text, out_mp3, country="", title="", pronunciation_mode="phonetic_tr"):
+    """Synthesize scene narration with language-aware native pronunciation; returns (duration, prep)."""
+    prep = analyze_and_prepare_narration(
+        text,
+        country=country,
+        title=title,
+        mode=pronunciation_mode,
+        use_gemini=(pronunciation_mode == "phonetic_tr"),
+    )
+
+    out_path = Path(out_mp3)
+
+    # Multilingual mode: synthesize each language span in its native voice and concatenate cleanly
+    segments = prep.get("segments", [])
+    if pronunciation_mode == "multilingual_tts" and len(segments) > 1:
+        seg_files = []
+        ok_multi = True
+        for idx, seg in enumerate(segments):
+            seg_bytes = _fetch_google_tts_bytes(seg["text"], tl_code=seg["lang"])
+            if not seg_bytes:
+                ok_multi = False
+                break
+            seg_path = out_path.parent / f"{out_path.stem}_seg_{idx}.mp3"
+            seg_path.write_bytes(seg_bytes)
+            seg_files.append(seg_path)
+
+        if ok_multi and len(seg_files) > 1:
+            ff_in = []
+            ff_filt = []
+            concat_labels = []
+            for idx, sp in enumerate(seg_files):
+                ff_in.extend(["-i", str(sp)])
+                ff_filt.append(
+                    f"[{idx}:a]silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
+                    f"areverse,silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
+                    f"areverse,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[s{idx}]"
+                )
+                concat_labels.append(f"[s{idx}]")
+            ff_filt.append("".join(concat_labels) + f"concat=n={len(seg_files)}:v=0:a=1[outm]")
+            cmd = [
+                "ffmpeg", "-y", "-loglevel", "error",
+                *ff_in,
+                "-filter_complex", ";".join(ff_filt),
+                "-map", "[outm]",
+                "-c:a", "libmp3lame", "-b:a", "128k",
+                str(out_path),
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0:
+                dur = _probe_media(out_path).get("duration", 0.0)
+                if dur > 0.2:
+                    return dur, prep
+
+    # Phonetic Turkish single-speaker default (or clean fallback from multilingual failure)
+    tr_bytes = _fetch_google_tts_bytes(prep["spoken_tr"], tl_code="tr")
+    if not tr_bytes:
+        return None, prep
+    out_path.write_bytes(tr_bytes)
+    dur = _probe_media(out_path).get("duration", 0.0)
+    return (dur if dur > 0.2 else None), prep
 
 
 def generate_ambient_music(total_dur, out_wav, volume=0.18):
@@ -831,15 +893,30 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
     return music_wav, "music", fallback_note
 
 
-def generate_route_short(route_id, audio_mode="voice_and_music", custom_filename=None, max_duration=DEFAULT_MAX_DURATION):
+def get_route_shorts_preview(route_id):
+    """Return detected foreign languages and term-by-term pronunciation preview for a route."""
+    story = parse_route_for_shorts(route_id)
+    return preview_route_pronunciations(story)
+
+
+def generate_route_short(
+    route_id,
+    audio_mode="voice_and_music",
+    custom_filename=None,
+    max_duration=DEFAULT_MAX_DURATION,
+    pronunciation_mode="phonetic_tr",
+):
     """Generate a vertical 1080x1920 Shorts .mp4 video saved under exports/shorts/."""
     if audio_mode not in ("voice_and_music", "music", "silent"):
         audio_mode = "voice_and_music"
+    if pronunciation_mode not in ("phonetic_tr", "multilingual_tts"):
+        pronunciation_mode = "phonetic_tr"
     cap_dur = min(float(max_duration or DEFAULT_MAX_DURATION), 59.0)
 
     story = parse_route_for_shorts(route_id)
     scenes = story["scenes"]
     n_scenes = len(scenes)
+    pron_summary = preview_route_pronunciations(story)
 
     SHORTS_DIR.mkdir(parents=True, exist_ok=True)
     filename = make_short_title_filename(story["title"], fallback_id=route_id, custom_name=custom_filename)
@@ -848,11 +925,17 @@ def generate_route_short(route_id, audio_mode="voice_and_music", custom_filename
     with tempfile.TemporaryDirectory(prefix="locomotion_shorts_") as tmp_dir:
         tmp = Path(tmp_dir)
 
-        # 1. Optional Turkish TTS synthesis per scene
+        # 1. Optional language-aware TTS synthesis per scene
         if audio_mode == "voice_and_music":
             for i, sc in enumerate(scenes):
                 mp3_path = tmp / f"tts_{i}.mp3"
-                tts_dur = synthesize_scene_tts(sc["narration"], mp3_path)
+                tts_dur, _ = synthesize_scene_tts(
+                    sc["narration"],
+                    mp3_path,
+                    country=story["country"],
+                    title=story["title"],
+                    pronunciation_mode=pronunciation_mode,
+                )
                 if tts_dur:
                     sc["tts_path"] = mp3_path
                     sc["tts_dur"] = tts_dur
@@ -987,6 +1070,9 @@ def generate_route_short(route_id, audio_mode="voice_and_music", custom_filename
         "scene_count": n_scenes,
         "audio_mode_used": effective_audio_mode,
         "audio_fallback_note": fallback_note,
+        "pronunciation_mode": pronunciation_mode,
+        "detected_languages": pron_summary.get("detected_languages", []),
+        "pronunciation_replacements": pron_summary.get("replacements", []),
     }
 
 
@@ -1020,6 +1106,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="LocoMotion Rota Shorts Video Üretici")
     parser.add_argument("route_id", help="content/routes/ altındaki rota klasör adı")
     parser.add_argument("--audio", default="voice_and_music", choices=["voice_and_music", "music", "silent"])
+    parser.add_argument("--pronunciation", default="phonetic_tr", choices=["phonetic_tr", "multilingual_tts"])
     parser.add_argument("--name", default=None, help="Özel dosya adı")
     parser.add_argument("--max-duration", type=float, default=DEFAULT_MAX_DURATION)
     args = parser.parse_args()
@@ -1029,5 +1116,6 @@ if __name__ == "__main__":
         audio_mode=args.audio,
         custom_filename=args.name,
         max_duration=args.max_duration,
+        pronunciation_mode=args.pronunciation,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))

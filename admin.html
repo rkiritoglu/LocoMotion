@@ -522,6 +522,17 @@
               </select>
             </div>
 
+            <div class="form-group">
+              <label for="shorts-pronunciation-mode">Telaffuz & Dil Ayrımı:</label>
+              <select id="shorts-pronunciation-mode" class="admin-select" style="max-width: 100%; width: 100%;">
+                <option value="phonetic_tr" selected>🗣️ Akıllı Yerel Telaffuz (Tek Türkçe Spiker — Önerilen)</option>
+                <option value="multilingual_tts">🌍 Çok Dilli Ses Geçişi (Yabancı İsimler Orijinal Dil TTS)</option>
+              </select>
+              <div id="shorts-pronunciation-preview" class="shorts-pronunciation-box">
+                <span style="font-size: 0.78rem; color: #64748b;">Yabancı yer ve hat isimleri analiz ediliyor...</span>
+              </div>
+            </div>
+
             <div class="studio-action-box" style="margin-top: 16px;">
               <button type="button" id="btn-generate-shorts" class="btn btn-shorts" style="width: 100%; justify-content: center; padding: 12px 18px; font-size: 0.96rem;" onclick="generateRouteShortVideo()">
                 🎬 ≤60 sn Shorts Videosunu Üret & Kaydet
