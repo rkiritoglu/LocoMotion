@@ -21,10 +21,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_FILE = BASE_DIR / "config.json"
 
 GEMINI_TTS_MODELS = [
-    "gemini-2.5-flash-preview-tts",
-    "gemini-3.1-flash-tts-preview",
     "gemini-3.8-flash-tts",
     "gemini-3.8-flash-lite-tts",
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts",
 ]
 
 LANG_NAME_MAP = {
@@ -43,37 +43,29 @@ VOICE_PRESETS = {
     "zephyr_cheerful": {
         "label": "Zephyr Neural (Canlı & Neşeli Kadın)",
         "gemini_voice": "Zephyr",
-        "style_prompt": (
-            "Say the following Turkish travel narration in a very cheerful, bright, smiling, "
-            "lively, upbeat YouTube Shorts host tone with crisp joyful energy"
-        ),
+        "speech_style": "cheerful, bright, smiling, lively, upbeat Turkish travel host",
+        "short_say_prefix": "Say cheerfully and lively in Turkish",
         "fallback_rubberband": "rubberband=tempo=1.12:pitch=1.08:formant=preserved",
     },
     "puck_energetic": {
         "label": "Puck Neural (Enerjik & Neşeli Erkek)",
         "gemini_voice": "Puck",
-        "style_prompt": (
-            "Say the following Turkish travel narration in an upbeat, energetic, friendly, "
-            "enthusiastic male travel host tone with warm smiles and brisk pacing"
-        ),
+        "speech_style": "upbeat, energetic, friendly, enthusiastic male travel host",
+        "short_say_prefix": "Say energetically and cheerfully in Turkish",
         "fallback_rubberband": "rubberband=tempo=1.11:pitch=0.88:formant=preserved",
     },
     "aoede_warm": {
         "label": "Aoede Neural (Sıcak & Samimi Gezi)",
         "gemini_voice": "Aoede",
-        "style_prompt": (
-            "Say the following Turkish travel narration in a warm, breezy, inviting, "
-            "joyful travel storyteller tone"
-        ),
+        "speech_style": "warm, breezy, inviting, joyful travel storyteller",
+        "short_say_prefix": "Say warmly and joyfully in Turkish",
         "fallback_rubberband": "rubberband=tempo=1.06:pitch=1.02:formant=preserved",
     },
     "fenrir_adventure": {
         "label": "Fenrir Neural (Coşkulu Macera)",
         "gemini_voice": "Fenrir",
-        "style_prompt": (
-            "Say the following Turkish travel narration in an excitable, passionate, "
-            "adventurous, upbeat storyteller tone"
-        ),
+        "speech_style": "excitable, passionate, adventurous, upbeat storyteller",
+        "short_say_prefix": "Say excitedly and passionately in Turkish",
         "fallback_rubberband": "rubberband=tempo=1.10:pitch=0.84:formant=preserved",
     },
 }
@@ -108,9 +100,16 @@ def _get_gemini_api_key():
     return (os.environ.get("GEMINI_API_KEY") or "").strip()
 
 
-def _build_tts_prompt(text, style_prompt, foreign_terms=None, pronunciation_mode="phonetic_tr"):
-    """Build Gemini TTS Say prompt with optional native foreign-term pronunciation hints."""
-    clean_text = (text or "").strip()
+def _normalize_spoken_text(text):
+    """Ensure clean whitespace and terminal punctuation on the spoken script."""
+    clean_text = (text or "").strip().rstrip(":;,-… ")
+    if clean_text and clean_text[-1] not in ".!?":
+        clean_text = f"{clean_text}."
+    return clean_text
+
+
+def _build_model_payload(model, clean_text, cfg, foreign_terms=None, pronunciation_mode="phonetic_tr"):
+    """Build model-compatible Gemini TTS payload (speechMetadata for 3.8 vs short prefix for 3.1/2.5)."""
     hints = []
     seen = set()
     for item in (foreign_terms or []):
@@ -129,19 +128,53 @@ def _build_tts_prompt(text, style_prompt, foreign_terms=None, pronunciation_mode
             continue
         seen.add(dedup_key)
         lang_name = LANG_NAME_MAP.get(lang_code, lang_code or "native")
-        hints.append(f"'{term}' in {lang_name}")
+        hints.append(f"'{term}' ({lang_name})")
         if len(hints) >= 8:
             break
 
-    full_style = style_prompt.strip().rstrip(":")
-    if hints:
-        joined = ", ".join(hints)
-        if pronunciation_mode == "multilingual_tts":
-            full_style += f", pronouncing foreign names ({joined}) with a crisp authentic native accent"
-        else:
-            full_style += f", pronouncing foreign names ({joined}) naturally in their native pronunciation within fluent Turkish"
+    if model.startswith("gemini-3.8-"):
+        style_str = cfg["speech_style"]
+        if hints:
+            joined = ", ".join(hints)
+            if pronunciation_mode == "multilingual_tts":
+                style_str += f"; pronounce {joined} with a crisp native accent"
+            else:
+                style_str += f"; pronounce {joined} naturally in their native accent"
+        return {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {
+                            "text": clean_text,
+                            "speechMetadata": {"style": style_str},
+                        }
+                    ],
+                }
+            ],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "languageCode": "tr-TR",
+                    "voiceConfig": {
+                        "prebuiltVoiceConfig": {"voiceName": cfg["gemini_voice"]}
+                    },
+                },
+            },
+        }
 
-    return f"{full_style}:\n{clean_text}"
+    prompt = f"{cfg['short_say_prefix']}: {clean_text}"
+    return {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": {"voiceName": cfg["gemini_voice"]}
+                }
+            },
+        },
+    }
 
 
 def _extract_inline_audio(response_json):
@@ -168,7 +201,7 @@ def synthesize_gemini_tts(
     Synthesize lively neural speech via Gemini Native TTS REST API and master to MP3.
     Returns (True, preset_label) on success or (False, None) on failure.
     """
-    clean_text = (text or "").strip()
+    clean_text = _normalize_spoken_text(text)
     if not clean_text:
         return False, None
 
@@ -178,32 +211,22 @@ def synthesize_gemini_tts(
 
     preset_key = resolve_voice_preset(preset)
     cfg = VOICE_PRESETS[preset_key]
-    prompt = _build_tts_prompt(
-        clean_text,
-        cfg["style_prompt"],
-        foreign_terms=foreign_terms,
-        pronunciation_mode=pronunciation_mode,
-    )
 
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {
-                "voiceConfig": {
-                    "prebuiltVoiceConfig": {
-                        "voiceName": cfg["gemini_voice"],
-                    }
-                }
-            },
-        },
-    }
-    body_bytes = json.dumps(payload).encode("utf-8")
+    word_count = max(1, len(clean_text.split()))
+    max_sane_dur = max(12.0, word_count * 1.15 + 5.0)
 
     out_path = Path(out_mp3_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     for model in GEMINI_TTS_MODELS:
+        payload = _build_model_payload(
+            model,
+            clean_text,
+            cfg,
+            foreign_terms=foreign_terms,
+            pronunciation_mode=pronunciation_mode,
+        )
+        body_bytes = json.dumps(payload).encode("utf-8")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         req = urllib.request.Request(
             url,
@@ -237,7 +260,18 @@ def synthesize_gemini_tts(
             ])
             res = subprocess.run(cmd, capture_output=True, text=True)
             if res.returncode == 0 and out_path.exists() and out_path.stat().st_size >= 1000:
-                return True, cfg["label"]
+                dur = _probe_duration(out_path)
+                if 0.3 <= dur <= max_sane_dur:
+                    return True, cfg["label"]
+                print(
+                    f"Gemini TTS ({model}): anomalous duration {dur:.2f}s for {word_count} words (max {max_sane_dur:.1f}s)",
+                    file=sys.stderr,
+                )
+                try:
+                    out_path.unlink()
+                except Exception:
+                    pass
+                continue
             print(f"Gemini TTS ({model}): ffmpeg conversion failed ({res.returncode})", file=sys.stderr)
         except urllib.error.HTTPError as exc:
             print(f"Gemini TTS ({model}): HTTP {exc.code}", file=sys.stderr)

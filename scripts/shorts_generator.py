@@ -8,6 +8,7 @@ and optional Turkish narration.
 
 from html import unescape
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -38,6 +39,12 @@ BG_HEIGHT = 2134
 FPS = 25
 XFADE_DUR = 0.5
 DEFAULT_MAX_DURATION = 58.0
+
+SPEECH_LEAD_IN = 0.25
+SCENE_TAIL_PAD = 1.15
+SCENE_TAIL_PAD_TIGHT = 0.90
+OUTRO_TAIL_PAD = 1.05
+OUTRO_TAIL_PAD_TIGHT = 0.85
 
 FONT_PATHS = {
     "serif_bold": "/usr/share/fonts/google-noto/NotoSerif-Bold.ttf",
@@ -171,6 +178,92 @@ def truncate_sentence(text, max_len=135):
     return cut.rstrip(".,;:- ") + "..."
 
 
+_DOT_PLACEHOLDER = "\x00"
+_ROMAN_DOT_RE = re.compile(r"\b(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\.(?=\s)")
+_ABBR_DOT_RE = re.compile(
+    r"\b(Dr|Prof|Doç|Yrd|St|Mr|Mrs|Ms|vb|vs|vd|bkz|örn|yy|km|dk|sn|no|No|sf)\.(?=\s)",
+    flags=re.IGNORECASE,
+)
+
+
+def split_turkish_sentences(text):
+    """
+    Split narrative text into (segment, is_complete_sentence) pairs while protecting
+    decimals (19.8, 05.30), ordinals (19. yüzyıl), Roman numerals (I. Carol), and abbreviations.
+    """
+    cleaned = clean_text_for_font(text).strip()
+    if len(cleaned) >= 2 and cleaned[0] in "\"'“”«»" and cleaned[-1] in "\"'“”«»":
+        cleaned = cleaned[1:-1].strip()
+    if not cleaned:
+        return []
+
+    protected = re.sub(r"(?<=\d)\.(?=\d)", _DOT_PLACEHOLDER, cleaned)
+    protected = re.sub(r"\b(\d{1,3})\.(?=\s)", rf"\1{_DOT_PLACEHOLDER}", protected)
+    protected = _ROMAN_DOT_RE.sub(rf"\1{_DOT_PLACEHOLDER}", protected)
+    protected = _ABBR_DOT_RE.sub(rf"\1{_DOT_PLACEHOLDER}", protected)
+    protected = re.sub(r"\.{3}|…", "\x01 ", protected)
+
+    raw_parts = re.split(r"(?:\x01\s*|(?<=[.!?])\s+)", protected)
+    results = []
+    for raw in raw_parts:
+        seg = raw.replace(_DOT_PLACEHOLDER, ".").strip(" \"'“”«»\t\r\n")
+        if not seg:
+            continue
+        is_complete = bool(re.search(r"[.!?]$", seg)) and not seg.endswith(("..", "…", ":"))
+        results.append((seg, is_complete))
+    return results
+
+
+def pick_complete_sentences(text, ideal_max=185, prefer_punchline=False):
+    """
+    Select 1 or 2 full, unchopped Turkish sentences. Never cuts mid-sentence or appends '...'.
+    """
+    parts = split_turkish_sentences(text)
+    if not parts:
+        return ""
+
+    complete = [s for s, ok in parts if ok and len(s) >= 20]
+    if complete:
+        if prefer_punchline:
+            if len(parts) > 1 and (not parts[0][1] or len(parts[0][0]) > ideal_max):
+                bounded = [s for s in complete if 40 <= len(s) <= ideal_max]
+                if bounded:
+                    return bounded[-1]
+                decent = [s for s in complete if len(s) >= 40]
+                if decent:
+                    return min(decent, key=len)
+                return complete[-1]
+            return complete[0]
+
+        chosen = complete[0]
+        if len(chosen) < 75 and len(complete) >= 2 and (len(chosen) + 1 + len(complete[1])) <= ideal_max:
+            return f"{chosen} {complete[1]}"
+        return chosen
+
+    fallback = clean_text_for_font(text).strip().strip("\"'“”«»").rstrip(".:;,-… ")
+    return f"{fallback}." if fallback else ""
+
+
+def clean_full_headline(text):
+    """Keep a section heading intact without chopping mid-word or mid-parenthesis."""
+    h = clean_text_for_font(text).strip().rstrip(".")
+    if len(h) > 95:
+        stripped = re.sub(r"\s*\([^)]*\)\s*$", "", h).strip()
+        if len(stripped) >= 20:
+            h = stripped
+    return h
+
+
+def ensure_sentence_end(text, default_punct="."):
+    """Ensure spoken text finishes cleanly on terminal punctuation."""
+    s = (text or "").strip().rstrip(":;,-… ")
+    if not s:
+        return ""
+    if s[-1] in ".!?":
+        return s
+    return f"{s}{default_punct}"
+
+
 def _extract_passport_rows(body, meta):
     """Extract up to 4 crisp (label, value) rows from HTML/Markdown table + frontmatter fallback."""
     rows = []
@@ -287,19 +380,19 @@ def _extract_sections(body):
 
 
 def _extract_tip(body):
-    """Extract first practical tip bullet if available."""
+    """Extract first practical tip bullet as a complete sentence if available."""
     for line in body.splitlines():
         s = line.strip()
         m = re.match(r"^(?:\*|-|\d+\.)\s+(.+)$", s)
         if m:
             txt = clean_text_for_font(m.group(1))
             if len(txt) >= 25:
-                return truncate_sentence(txt, 130)
+                return pick_complete_sentences(txt, ideal_max=165, prefer_punchline=False)
     return ""
 
 
 def parse_route_for_shorts(route_id):
-    """Parse route markdown & images into 5-6 structured Shorts story scenes."""
+    """Parse route markdown & images into structured Shorts story scenes with complete sentences."""
     route_dir = ROUTES_DIR / route_id
     index_file = route_dir / "index.md"
     if not index_file.exists():
@@ -311,8 +404,6 @@ def parse_route_for_shorts(route_id):
     raw_title = meta.get("title") or meta.get("route_name") or route_id
     title = clean_text_for_font(raw_title)
     country = clean_text_for_font(meta.get("country") or "Dünya Demiryolları")
-    duration_meta = clean_text_for_font(meta.get("duration") or "")
-    locomotive_meta = clean_text_for_font(meta.get("locomotive") or "")
 
     # Collect valid image files, prioritizing images explicitly placed in the article markdown
     images_dir = route_dir / "images"
@@ -331,7 +422,7 @@ def parse_route_for_shorts(route_id):
         if path_obj not in ordered_images:
             ordered_images.append(path_obj)
 
-    # Opening blockquote epigraph
+    # Opening blockquote epigraph (always complete, never chopped mid-sentence)
     epigraph = ""
     quote_lines = []
     for line in body.splitlines():
@@ -341,13 +432,13 @@ def parse_route_for_shorts(route_id):
         elif quote_lines:
             break
     if quote_lines:
-        epigraph = truncate_sentence(" ".join(quote_lines), 125)
+        epigraph = pick_complete_sentences(" ".join(quote_lines), ideal_max=190, prefer_punchline=True)
     if not epigraph:
         # Fallback to first narrative paragraph
         for line in body.splitlines():
             s = clean_text_for_font(line)
             if len(s) >= 40 and not line.strip().startswith("#"):
-                epigraph = truncate_sentence(s, 125)
+                epigraph = pick_complete_sentences(s, ideal_max=185, prefer_punchline=False)
                 break
 
     sections = _extract_sections(body)
@@ -362,32 +453,38 @@ def parse_route_for_shorts(route_id):
 
     scenes = []
 
-    # Scene 1: Intro (directly to visual highlights — no Rota Pasaportu slide)
+    # Scene 1: Intro (directly to visual highlights — full title + full epigraph, no cutoff)
+    intro_body = epigraph or "Rayların ötesinde unutulmaz bir demiryolu serüveni."
     if epigraph:
-        intro_narration = f"Hazır mısınız? {short_title}! {truncate_sentence(epigraph, 100)}"
+        intro_narration = ensure_sentence_end(f"Hazır mısınız? {short_title}! {epigraph}", ".")
     else:
-        intro_narration = f"Hazır mısınız? {short_title}! Rayların ötesinde unutulmaz bir serüven!"
+        intro_narration = ensure_sentence_end(
+            f"Hazır mısınız? {short_title}! Rayların ötesinde unutulmaz bir serüven!", "!"
+        )
     scenes.append({
         "kind": "intro",
         "badge": tr_upper(country),
         "headline": title,
-        "body": epigraph or "Rayların ötesinde unutulmaz bir demiryolu serüveni.",
+        "body": intro_body,
         "rows": [],
-        "narration": truncate_sentence(intro_narration, 145),
+        "narration": intro_narration,
         "base_duration": 5.5,
     })
 
-    # Scenes 2-4: Up to 3 lively stop highlights
+    # Scenes 2-4: Up to 3 lively stop highlights (complete headings & complete sentences)
     highlight_candidates = sections[:3]
     for idx, sec in enumerate(highlight_candidates, start=1):
-        summary = truncate_sentence(" ".join(sec["paras"][:2]), 135)
+        headline = clean_full_headline(sec["heading"])
+        summary = pick_complete_sentences(" ".join(sec["paras"][:2]), ideal_max=185, prefer_punchline=False)
+        head_spoken = headline if headline.endswith(("!", "?", ".")) else f"{headline}!"
+        spoken_text = f"{head_spoken} {summary}" if summary else head_spoken
         scenes.append({
             "kind": "highlight",
             "badge": f"0{idx} • ÖNE ÇIKAN DURAK",
-            "headline": truncate_sentence(sec["heading"], 60).rstrip("."),
+            "headline": headline,
             "body": summary,
             "rows": [],
-            "narration": truncate_sentence(f"{sec['heading']}! {summary}", 145),
+            "narration": ensure_sentence_end(spoken_text, "."),
             "base_duration": 7.5,
         })
 
@@ -399,7 +496,7 @@ def parse_route_for_shorts(route_id):
             "headline": "Yolculuk İpucu",
             "body": tip_text,
             "rows": [],
-            "narration": truncate_sentence(f"Küçük bir gezgin tüyosu! {tip_text}", 140),
+            "narration": ensure_sentence_end(f"Küçük bir gezgin tüyosu! {tip_text}", "."),
             "base_duration": 7.0,
         })
 
@@ -465,6 +562,52 @@ def _wrap_text(draw, text, font, max_width, max_lines=4):
     return lines
 
 
+def _wrap_lines_untruncated(draw, text, font, max_width):
+    """Word-wrap all words cleanly inside max_width without ever dropping words or adding ellipsis."""
+    words = (text or "").split()
+    if not words:
+        return []
+    lines = []
+    cur = words[0]
+    for w in words[1:]:
+        trial = f"{cur} {w}"
+        bbox = draw.textbbox((0, 0), trial, font=font)
+        if (bbox[2] - bbox[0]) <= max_width:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _measure_lines_height(draw, lines, font, line_gap=10):
+    """Compute exact rendered height in pixels for a list of wrapped lines."""
+    if not lines:
+        return 0
+    total_h = 0
+    for idx, line in enumerate(lines):
+        bbox = draw.textbbox((0, 0), line, font=font)
+        line_h = max(bbox[3] - bbox[1], font.size if hasattr(font, "size") else 24)
+        total_h += line_h
+        if idx < len(lines) - 1:
+            total_h += line_gap
+    return total_h
+
+
+def _fit_text_block(draw, text, font_role, size_steps, max_width, max_lines):
+    """Choose the largest font in size_steps where text fits within max_lines without any cutoff."""
+    best = None
+    for sz in size_steps:
+        font = load_font(font_role, sz)
+        lines = _wrap_lines_untruncated(draw, text, font, max_width)
+        best = (font, lines)
+        if len(lines) <= max_lines:
+            return best
+    return best
+
+
 def _draw_lines(draw, lines, x, y, font, fill, line_gap=10):
     """Draw wrapped lines starting at (x, y) and return bottom Y coordinate."""
     cur_y = y
@@ -486,6 +629,12 @@ def _draw_pill(draw, x, y, text, font, bg_rgba, border_rgba, text_rgba):
     draw.rounded_rectangle(rect, radius=24, fill=bg_rgba, outline=border_rgba, width=2)
     draw.text((x + pad_x, y + pad_y - bbox[1]), text, font=font, fill=text_rgba)
     return rect[3]
+
+
+def _measure_pill_height(draw, text, font):
+    """Return total pixel height of a rounded badge pill."""
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return (bbox[3] - bbox[1]) + 22
 
 
 def prepare_scene_bg(img_path, out_jpg, target_size=(BG_WIDTH, BG_HEIGHT)):
@@ -546,13 +695,7 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
     safe_right = 920
     safe_w = safe_right - safe_x  # 856 px
 
-    f_pill = load_font("sans_bold", 26)
-    f_h1 = load_font("serif_bold", 64)
-    f_h2 = load_font("serif_bold", 46)
-    f_quote = load_font("serif_italic", 36)
-    f_body = load_font("sans_regular", 33)
     f_lbl = load_font("sans_bold", 23)
-    f_val = load_font("sans_semibold", 30)
 
     gold = (200, 150, 62, 255)
     cream = (250, 247, 240, 255)
@@ -562,32 +705,55 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
     kind = scene["kind"]
 
     if kind == "intro":
-        # Choose fitting title size so title wraps nicely in 2-4 lines
-        title_font = f_h1
-        title_lines = _wrap_text(draw, scene["headline"], title_font, safe_w, max_lines=4)
-        quote_clean = (scene["body"] or "").strip(" \"'“”«»")
-        quote_lines = _wrap_text(draw, f'"{quote_clean}"', f_quote, safe_w, max_lines=4)
+        pill_text = clean_text_for_font(scene["badge"])
+        pill_font = load_font("sans_bold", 26)
+        for p_sz in (26, 23, 20):
+            cand_font = load_font("sans_bold", p_sz)
+            pb = draw.textbbox((0, 0), pill_text, font=cand_font)
+            pill_font = cand_font
+            if (pb[2] - pb[0]) + 48 <= safe_w:
+                break
 
-        cur_y = 830 if len(title_lines) >= 3 else 880
-        pill_text = truncate_sentence(scene["badge"], 40)
+        title_font, title_lines = _fit_text_block(
+            draw, scene["headline"], "serif_bold", (60, 52, 46, 40), safe_w, max_lines=4
+        )
+        quote_clean = (scene["body"] or "").strip(" \"'“”«»")
+        quote_font, quote_lines = _fit_text_block(
+            draw, f'"{quote_clean}"', "serif_italic", (34, 31, 28, 25), safe_w, max_lines=6
+        )
+
+        pill_h = _measure_pill_height(draw, pill_text, pill_font)
+        title_h = _measure_lines_height(draw, title_lines, title_font, line_gap=10)
+        quote_h = _measure_lines_height(draw, quote_lines, quote_font, line_gap=10)
+        total_h = pill_h + 24 + title_h + 16 + 5 + 24 + quote_h
+
+        cur_y = max(520, min(860, 1565 - total_h))
         cur_y = _draw_pill(
-            draw, safe_x, cur_y, pill_text, f_pill,
+            draw, safe_x, cur_y, pill_text, pill_font,
             (200, 150, 62, 240), (244, 216, 158, 255), (17, 36, 34, 255),
-        ) + 26
-        cur_y = _draw_lines(draw, title_lines, safe_x, cur_y, title_font, cream, line_gap=12) + 18
+        ) + 24
+        cur_y = _draw_lines(draw, title_lines, safe_x, cur_y, title_font, cream, line_gap=10) + 16
         draw.rectangle([safe_x, cur_y, safe_x + 120, cur_y + 5], fill=gold)
-        cur_y += 28
-        _draw_lines(draw, quote_lines, safe_x, cur_y, f_quote, muted_cream, line_gap=10)
+        cur_y += 24
+        _draw_lines(draw, quote_lines, safe_x, cur_y, quote_font, muted_cream, line_gap=10)
 
     elif kind == "highlight":
         inner_x = safe_x + 40
         inner_w = safe_w - 72
-        head_lines = _wrap_text(draw, scene["headline"], f_h2, inner_w, max_lines=2)
-        body_lines = _wrap_text(draw, scene["body"], f_body, inner_w, max_lines=5)
+        head_font, head_lines = _fit_text_block(
+            draw, scene["headline"], "serif_bold", (44, 38, 34, 30), inner_w, max_lines=3
+        )
+        body_font, body_lines = _fit_text_block(
+            draw, scene["body"], "sans_regular", (33, 30, 27, 24), inner_w, max_lines=6
+        )
 
-        est_h = 36 + 52 + 24 + len(head_lines) * 58 + 20 + len(body_lines) * 45 + 42
-        card_bottom = 1560
-        card_top = max(840, card_bottom - max(est_h, 360))
+        pill_h = _measure_pill_height(draw, scene["badge"], f_lbl)
+        head_h = _measure_lines_height(draw, head_lines, head_font, line_gap=8)
+        body_h = _measure_lines_height(draw, body_lines, body_font, line_gap=10)
+        card_h = 34 + pill_h + 22 + head_h + 16 + body_h + 38
+
+        card_bottom = 1565
+        card_top = max(540, card_bottom - max(card_h, 340))
 
         draw.rounded_rectangle([safe_x, card_top, safe_right, card_bottom], radius=22, fill=card_bg, outline=(200, 150, 62, 150), width=2)
         draw.rounded_rectangle([safe_x, card_top, safe_x + 10, card_bottom], radius=6, fill=gold)
@@ -595,9 +761,9 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
         cur_y = _draw_pill(
             draw, inner_x, card_top + 34, scene["badge"], f_lbl,
             (16, 40, 38, 240), gold, (244, 216, 158, 255),
-        ) + 24
-        cur_y = _draw_lines(draw, head_lines, inner_x, cur_y, f_h2, cream, line_gap=8) + 18
-        _draw_lines(draw, body_lines, inner_x, cur_y, f_body, muted_cream, line_gap=11)
+        ) + 22
+        cur_y = _draw_lines(draw, head_lines, inner_x, cur_y, head_font, cream, line_gap=8) + 16
+        _draw_lines(draw, body_lines, inner_x, cur_y, body_font, muted_cream, line_gap=10)
 
     else:  # outro
         card_top = 700
@@ -607,7 +773,6 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
         cx = (safe_x + safe_right) // 2
         f_outro_big = load_font("serif_bold", 68)
         f_outro_sub = load_font("serif_italic", 36)
-        f_outro_route = load_font("sans_semibold", 34)
         f_cta = load_font("sans_bold", 28)
 
         # Gold ornamental line top
@@ -622,12 +787,14 @@ def render_scene_overlay(scene, scene_idx, total_scenes, out_png):
 
         draw.line([(safe_x + 80, card_top + 285), (safe_right - 80, card_top + 285)], fill=(200, 150, 62, 120), width=2)
 
-        route_lines = _wrap_text(draw, scene["body"], f_outro_route, safe_w - 100, max_lines=3)
+        f_outro_route, route_lines = _fit_text_block(
+            draw, scene["body"], "sans_semibold", (34, 30, 26), safe_w - 100, max_lines=3
+        )
         ry = card_top + 325
         for line in route_lines:
             bl = draw.textbbox((0, 0), line, font=f_outro_route)
             draw.text((cx - (bl[2] - bl[0]) // 2, ry), line, font=f_outro_route, fill=muted_cream)
-            ry += 46
+            ry += 44
 
         cta_text = "Detaylı Rota Rehberi & Harita Sitede"
         bc = draw.textbbox((0, 0), cta_text, font=f_cta)
@@ -781,8 +948,8 @@ def synthesize_scene_tts(
             for idx, sp in enumerate(seg_files):
                 ff_in.extend(["-i", str(sp)])
                 ff_filt.append(
-                    f"[{idx}:a]silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
-                    f"areverse,silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
+                    f"[{idx}:a]silenceremove=start_periods=1:start_silence=0.04:start_threshold=-50dB,"
+                    f"areverse,silenceremove=start_periods=1:start_silence=0.04:start_threshold=-50dB,"
                     f"areverse,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[s{idx}]"
                 )
                 concat_labels.append(f"[s{idx}]")
@@ -849,7 +1016,14 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
     speech_clips = [sc.get("tts_path") for sc in scenes if sc.get("tts_path")]
 
     if audio_mode == "voice_and_music" and speech_clips:
-        generate_ambient_music(total_dur, music_wav, volume=0.085)
+        last_speech_end = 0.0
+        for i, sc in enumerate(scenes):
+            if sc.get("tts_path") and sc.get("tts_dur"):
+                eff_tts = sc["tts_dur"] / sc.get("atempo", 1.0)
+                last_speech_end = max(last_speech_end, start_offsets[i] + SPEECH_LEAD_IN + eff_tts)
+        audio_dur = max(total_dur, round(last_speech_end + 0.55, 3))
+
+        generate_ambient_music(audio_dur, music_wav, volume=0.085)
         inputs = ["-i", str(music_wav)]
         filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
         mix_labels = ["[mus]"]
@@ -860,9 +1034,9 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
             if not tpath:
                 continue
             inputs.extend(["-i", str(tpath)])
-            delay_ms = int((start_offsets[i] + 0.25) * 1000)
+            delay_ms = int(round((start_offsets[i] + SPEECH_LEAD_IN) * 1000))
             atempo = sc.get("atempo", 1.0)
-            tempo_chain = f"atempo={atempo:.3f}," if atempo > 1.02 else ""
+            tempo_chain = f"rubberband=tempo={atempo:.4f}:formant=preserved," if atempo > 1.01 else ""
             lbl = f"[sp{i}]"
             filter_parts.append(
                 f"[{in_idx}:a]{tempo_chain}aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,"
@@ -878,7 +1052,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
             *inputs,
             "-filter_complex", ";".join(filter_parts),
             "-map", "[outa]",
-            "-t", f"{total_dur:.2f}",
+            "-t", f"{audio_dur:.3f}",
             str(out_audio),
         ]
         res = subprocess.run(cmd, capture_output=True, text=True)
@@ -945,31 +1119,56 @@ def generate_route_short(
                 if tts_dur:
                     sc["tts_path"] = mp3_path
                     sc["tts_dur"] = tts_dur
-                    sc["duration"] = max(sc["base_duration"], tts_dur + 1.0)
                 else:
                     sc["tts_path"] = None
-                    sc["duration"] = sc["base_duration"]
+                    sc["tts_dur"] = 0.0
         else:
             for sc in scenes:
                 sc["tts_path"] = None
-                sc["duration"] = sc["base_duration"]
+                sc["tts_dur"] = 0.0
 
-        # 2. Enforce strict <= cap_dur total duration (with xfade overlap accounting)
-        raw_total = sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR
-        if raw_total > cap_dur:
-            avail_sum = cap_dur + (n_scenes - 1) * XFADE_DUR
-            scale = avail_sum / sum(sc["duration"] for sc in scenes)
-            for sc in scenes:
-                sc["duration"] = max(3.0, round(sc["duration"] * scale, 2))
-                if sc.get("tts_dur") and sc["tts_dur"] > (sc["duration"] - 0.6):
-                    needed_speed = sc["tts_dur"] / max(sc["duration"] - 0.6, 1.5)
-                    sc["atempo"] = min(1.35, max(1.0, needed_speed))
+        def _compute_scene_timings(scene_list, tempo=1.0, tight=False):
+            """Snap each scene to integer frames with guaranteed silence padding after speech."""
+            last_idx = len(scene_list) - 1
+            for idx_s, s in enumerate(scene_list):
+                is_last = idx_s == last_idx
+                if s.get("tts_path") and s.get("tts_dur"):
+                    s["atempo"] = tempo
+                    eff_tts = s["tts_dur"] / tempo
+                    pad = (
+                        (OUTRO_TAIL_PAD_TIGHT if tight else OUTRO_TAIL_PAD)
+                        if is_last
+                        else (SCENE_TAIL_PAD_TIGHT if tight else SCENE_TAIL_PAD)
+                    )
+                    raw_d = max(s["base_duration"], eff_tts + pad)
+                else:
+                    s["atempo"] = 1.0
+                    raw_d = s["base_duration"]
+                frames = max(int(math.ceil(raw_d * FPS)), 25)
+                s["frames"] = frames
+                s["duration"] = frames / FPS
+            return round(sum(s["duration"] for s in scene_list) - max(len(scene_list) - 1, 0) * XFADE_DUR, 3)
 
-        total_dur = round(sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR, 2)
-        if total_dur > 59.5:
-            # Final safety trim on outro
-            scenes[-1]["duration"] = max(3.0, round(scenes[-1]["duration"] - (total_dur - 58.0), 2))
-            total_dur = round(sum(sc["duration"] for sc in scenes) - (n_scenes - 1) * XFADE_DUR, 2)
+        # 2. Enforce strict <= cap_dur WITHOUT ever truncating any spoken sentence
+        def _solve_within_cap():
+            dur_val = _compute_scene_timings(scenes, tempo=1.0, tight=False)
+            if dur_val > cap_dur:
+                dur_val = _compute_scene_timings(scenes, tempo=1.0, tight=True)
+            if dur_val > cap_dur:
+                speech_sum = sum(s.get("tts_dur", 0.0) for s in scenes if s.get("tts_path"))
+                overhead = max(len(scenes) - 1, 0) * (SCENE_TAIL_PAD_TIGHT - XFADE_DUR) + OUTRO_TAIL_PAD_TIGHT + 0.25
+                if speech_sum > 0 and cap_dur > overhead:
+                    needed_tempo = min(1.22, max(1.0, speech_sum / (cap_dur - overhead)))
+                    dur_val = _compute_scene_timings(scenes, tempo=needed_tempo, tight=True)
+            return dur_val
+
+        total_dur = _solve_within_cap()
+        while total_dur > cap_dur and sum(1 for s in scenes if s["kind"] == "highlight") > 1:
+            # Drop the last highlight scene cleanly instead of chopping any sentence mid-way
+            drop_idx = max(i for i, s in enumerate(scenes) if s["kind"] == "highlight")
+            scenes.pop(drop_idx)
+            n_scenes = len(scenes)
+            total_dur = _solve_within_cap()
 
         # Scene start timestamps considering xfade overlap
         start_offsets = []
@@ -987,8 +1186,7 @@ def generate_route_short(
             prepare_scene_bg(sc["image_path"], bg_jpg)
             render_scene_overlay(sc, i, n_scenes, ov_png)
 
-            dur = sc["duration"]
-            frames = max(int(round(dur * FPS)), 25)
+            frames = sc["frames"]
             ff_inputs.extend(["-i", str(bg_jpg), "-i", str(ov_png)])
             bg_idx = i * 2
             ov_idx = i * 2 + 1
@@ -1027,7 +1225,7 @@ def generate_route_short(
         audio_input_idx = n_scenes * 2
         ff_inputs.extend(["-i", str(audio_path)])
 
-        # 5. Render final vertical H.264 + AAC .mp4 atomically
+        # 5. Render final vertical H.264 + AAC .mp4 atomically (no -shortest to preserve complete audio tail)
         tmp_mp4 = SHORTS_DIR / f".tmp-{int(time.time())}-{route_id}.mp4"
         cmd = [
             "ffmpeg", "-y", "-loglevel", "error",
@@ -1035,11 +1233,10 @@ def generate_route_short(
             "-filter_complex", ";".join(filter_chains),
             "-map", "[vout]",
             "-map", f"{audio_input_idx}:a",
-            "-t", f"{total_dur:.2f}",
+            "-t", f"{total_dur:.3f}",
             "-c:v", "libopenh264", "-b:v", "3.5M", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart",
-            "-shortest",
             str(tmp_mp4),
         ]
         res = subprocess.run(cmd, capture_output=True, text=True)
