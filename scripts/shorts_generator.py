@@ -27,6 +27,7 @@ if str(BASE_DIR) not in sys.path:
 
 from scripts.neural_tts import (
     get_last_gemini_status,
+    NEURAL_CLARITY_AF,
     resolve_voice_preset,
     synthesize_gemini_tts,
     VOICE_PRESETS,
@@ -878,7 +879,7 @@ def _master_vocal_mp3(raw_bytes, out_path, is_neural=True, fallback_filter=None)
     raw_file = out_path.parent / f"{out_path.stem}_raw.mp3"
     raw_file.write_bytes(raw_bytes)
     af = (
-        "highpass=f=85,treble=g=1.5:f=5000,dynaudnorm=f=150:g=9"
+        NEURAL_CLARITY_AF
         if is_neural
         else (fallback_filter or VOICE_PRESETS["zephyr_cheerful"]["fallback_filter"])
     )
@@ -1013,7 +1014,7 @@ def generate_ambient_music(total_dur, out_wav, volume=0.18):
         "+0.08*sin(2*PI*587.33*t)*(0.50+0.50*cos(2*PI*t))"
     )
     fade_out_start = max(0.5, total_dur - 2.0)
-    af = f"lowpass=f=1900,aecho=0.8:0.78:140:0.22,afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=2.0,volume={volume:.3f}"
+    af = f"highpass=f=220,lowpass=f=2400,afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=2.0,volume={volume:.3f}"
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "lavfi", "-i", f"aevalsrc={pad_expr}:c=stereo:s=44100:d={total_dur:.2f}",
@@ -1056,7 +1057,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
             mix_labels = ["[base]"]
             speech_vol = "1.15"
         else:
-            generate_ambient_music(audio_dur, music_wav, volume=0.085)
+            generate_ambient_music(audio_dur, music_wav, volume=0.060)
             inputs = ["-i", str(music_wav)]
             filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
             mix_labels = ["[mus]"]
@@ -1070,7 +1071,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
             inputs.extend(["-i", str(tpath)])
             delay_ms = int(round((start_offsets[i] + SPEECH_LEAD_IN) * 1000))
             atempo = sc.get("atempo", 1.0)
-            tempo_chain = f"rubberband=tempo={atempo:.4f}:formant=preserved," if atempo > 1.01 else ""
+            tempo_chain = f"atempo={atempo:.4f}," if atempo > 1.01 else ""
             lbl = f"[sp{i}]"
             filter_parts.append(
                 f"[{in_idx}:a]{tempo_chain}aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,"

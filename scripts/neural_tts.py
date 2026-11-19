@@ -45,6 +45,15 @@ LANG_NAME_MAP = {
     "si": "Sinhala",
 }
 
+NEURAL_CLARITY_AF = (
+    "highpass=f=110,"
+    "equalizer=f=240:width_type=q:width=1.0:g=-3.5,"
+    "equalizer=f=3300:width_type=q:width=0.9:g=4.5,"
+    "treble=g=3.0:f=5500,"
+    "acompressor=threshold=-20dB:ratio=2.8:attack=5:release=55:makeup=3.0,"
+    "alimiter=limit=0.95"
+)
+
 VOICE_PRESETS = {
     "zephyr_cheerful": {
         "label": "Zephyr Neural (Canlı & Neşeli Kadın)",
@@ -53,8 +62,10 @@ VOICE_PRESETS = {
         "speech_style": "cheerful, bright, smiling, lively, upbeat Turkish travel host",
         "short_say_prefix": "Say cheerfully and lively in Turkish",
         "fallback_filter": (
-            "rubberband=tempo=1.10:pitch=1.07:formant=preserved,"
-            "treble=g=2.5:f=4000,dynaudnorm=f=150:g=10"
+            "aresample=48000,asetrate=48000*1.06,aresample=44100,atempo=1.08,"
+            "highpass=f=120,equalizer=f=240:width_type=q:width=1.0:g=-4.5,"
+            "equalizer=f=3400:width_type=q:width=0.9:g=6.0,treble=g=4.5:f=5500,"
+            "acompressor=threshold=-20dB:ratio=3:attack=4:release=50:makeup=4.0,alimiter=limit=0.95"
         ),
     },
     "puck_energetic": {
@@ -64,9 +75,10 @@ VOICE_PRESETS = {
         "speech_style": "upbeat, energetic, friendly, enthusiastic male travel host",
         "short_say_prefix": "Say energetically and cheerfully in Turkish",
         "fallback_filter": (
-            "rubberband=tempo=1.08:pitch=0.62:formant=shifted,"
-            "highpass=f=75,equalizer=f=160:width_type=q:width=1.0:g=3.0,"
-            "equalizer=f=2800:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=10"
+            "aresample=48000,asetrate=48000*0.74,aresample=44100,atempo=1.22,atempo=1.23,"
+            "highpass=f=95,equalizer=f=220:width_type=q:width=1.0:g=-4.0,"
+            "equalizer=f=3200:width_type=q:width=0.9:g=6.5,treble=g=5.0:f=5000,"
+            "acompressor=threshold=-20dB:ratio=3:attack=4:release=50:makeup=4.0,alimiter=limit=0.95"
         ),
     },
     "aoede_warm": {
@@ -76,9 +88,10 @@ VOICE_PRESETS = {
         "speech_style": "warm, breezy, inviting, joyful travel storyteller",
         "short_say_prefix": "Say warmly and joyfully in Turkish",
         "fallback_filter": (
-            "rubberband=tempo=0.96:pitch=0.92:formant=preserved,"
-            "equalizer=f=280:width_type=q:width=1.0:g=2.5,"
-            "lowpass=f=6800,dynaudnorm=f=150:g=9"
+            "aresample=48000,asetrate=48000*0.97,aresample=44100,atempo=1.10,"
+            "highpass=f=110,equalizer=f=240:width_type=q:width=1.0:g=-3.5,"
+            "equalizer=f=3200:width_type=q:width=0.9:g=5.5,treble=g=4.0:f=5500,"
+            "acompressor=threshold=-20dB:ratio=2.8:attack=5:release=55:makeup=4.0,alimiter=limit=0.95"
         ),
     },
     "fenrir_adventure": {
@@ -88,9 +101,10 @@ VOICE_PRESETS = {
         "speech_style": "excitable, passionate, adventurous, upbeat storyteller",
         "short_say_prefix": "Say excitedly and passionately in Turkish",
         "fallback_filter": (
-            "rubberband=tempo=1.02:pitch=0.54:formant=shifted,"
-            "highpass=f=65,equalizer=f=120:width_type=q:width=1.0:g=4.0,"
-            "equalizer=f=2400:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=10"
+            "aresample=48000,asetrate=48000*0.66,aresample=44100,atempo=1.28,atempo=1.28,"
+            "highpass=f=85,equalizer=f=200:width_type=q:width=1.0:g=-4.0,"
+            "equalizer=f=3000:width_type=q:width=0.9:g=7.0,treble=g=5.5:f=4800,"
+            "acompressor=threshold=-20dB:ratio=3:attack=4:release=50:makeup=4.0,alimiter=limit=0.95"
         ),
     },
 }
@@ -249,7 +263,7 @@ def synthesize_gemini_tts(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Check disk cache first to preserve scarce daily neural quota
-    cache_key = hashlib.sha256(f"{preset_key}|{pronunciation_mode}|{clean_text}".encode("utf-8")).hexdigest()
+    cache_key = hashlib.sha256(f"v3|{preset_key}|{pronunciation_mode}|{clean_text}".encode("utf-8")).hexdigest()
     cache_file = TTS_CACHE_DIR / f"{cache_key}.mp3"
     if cache_file.exists() and cache_file.stat().st_size >= 1000:
         cached_dur = _probe_duration(cache_file)
@@ -309,7 +323,7 @@ def synthesize_gemini_tts(
                 cmd.extend(["-f", "s16le", "-ar", sample_rate, "-ac", "1"])
             cmd.extend([
                 "-i", str(raw_path),
-                "-af", "highpass=f=80,treble=g=1.5:f=5000,dynaudnorm=f=150:g=9",
+                "-af", NEURAL_CLARITY_AF,
                 "-c:a", "libmp3lame", "-b:a", "128k",
                 str(out_path),
             ])
