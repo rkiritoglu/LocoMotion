@@ -2183,9 +2183,65 @@ function openShortsGeneratorModal() {
   if (loading) loading.classList.add("hidden");
   if (btn) btn.disabled = false;
 
+  toggleShortsVoiceControls();
   modal.classList.remove("hidden");
   loadShortsHistory();
   loadShortsPronunciationPreview(currentRouteId);
+}
+
+function toggleShortsVoiceControls() {
+  const audioMode = document.getElementById("shorts-audio-mode")?.value || "voice_only";
+  const usesVoice = audioMode === "voice_only" || audioMode === "voice_and_music";
+  const voiceSelect = document.getElementById("shorts-voice-preset");
+  const previewBtn = document.getElementById("btn-preview-voice");
+  const pronSelect = document.getElementById("shorts-pronunciation-mode");
+  if (voiceSelect) voiceSelect.disabled = !usesVoice;
+  if (previewBtn) previewBtn.disabled = !usesVoice;
+  if (pronSelect) pronSelect.disabled = !usesVoice;
+}
+
+async function previewSelectedShortsVoice() {
+  if (!isLocalhost) {
+    showAlert("Ses önizleme yerel Python sunucusu gerektirir.", "error");
+    return;
+  }
+  const btn = document.getElementById("btn-preview-voice");
+  const statusEl = document.getElementById("shorts-voice-preview-status");
+  const audioEl = document.getElementById("shorts-voice-preview-audio");
+  const voicePreset = document.getElementById("shorts-voice-preset")?.value || "zephyr_cheerful";
+  const pronunciationMode = document.getElementById("shorts-pronunciation-mode")?.value || "phonetic_tr";
+
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.innerText = "⏳ Ses örneği hazırlanıyor...";
+
+  try {
+    const res = await safeFetchJson("/api/shorts/voice-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        voice_preset: voicePreset,
+        pronunciation_mode: pronunciationMode
+      })
+    });
+
+    if (res.ok && res.data && res.data.success && res.data.audio_data_url) {
+      if (audioEl) {
+        audioEl.src = res.data.audio_data_url;
+        audioEl.play().catch(() => {});
+      }
+      if (statusEl) {
+        const notePart = res.data.note ? ` — ${res.data.note}` : "";
+        statusEl.innerText = `🎙️ ${res.data.voice_engine_used}${notePart}`;
+      }
+    } else {
+      const msg = res.data?.error || res.error || "Ses önizlemesi alınamadı.";
+      if (statusEl) statusEl.innerText = `❌ ${msg}`;
+    }
+  } catch (err) {
+    if (statusEl) statusEl.innerText = `❌ Önizleme hatası: ${err.message || "Bağlantı sorunu"}`;
+  } finally {
+    if (btn) toggleShortsVoiceControls();
+  }
 }
 
 async function loadShortsPronunciationPreview(routeId) {
@@ -2222,7 +2278,7 @@ function closeShortsGeneratorModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes, voiceEngine = "") {
+function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes, voiceEngine = "", audioModeUsed = "") {
   const emptyBox = document.getElementById("shorts-empty-preview");
   const resultBox = document.getElementById("shorts-result-box");
   const resultBadge = document.getElementById("shorts-result-badge");
@@ -2251,11 +2307,21 @@ function playShortInModal(streamUrl, filename, filePath, duration, sizeBytes, vo
   if (metaPills) {
     const durText = duration ? `${Number(duration).toFixed(1)} sn / ≤60 sn` : "≤60 sn";
     const sizeText = formatFileSizeMb(sizeBytes);
-    const voicePill = voiceEngine ? `<span class="shorts-pill">🎙️ ${escapeShortHtml(voiceEngine)}</span>` : "";
+    const modeLabels = {
+      voice_only: "🎙️ Sadece Seslendirme",
+      voice_and_music: "🎵 Ses + Fon Müziği",
+      music: "🎼 Sadece Fon Müziği",
+      silent: "🔇 Sessiz"
+    };
+    const modePill = audioModeUsed && modeLabels[audioModeUsed]
+      ? `<span class="shorts-pill">${modeLabels[audioModeUsed]}</span>`
+      : "";
+    const voicePill = voiceEngine ? `<span class="shorts-pill">🗣️ ${escapeShortHtml(voiceEngine)}</span>` : "";
     metaPills.innerHTML = `
       <span class="shorts-pill">⏱️ ${durText}</span>
       <span class="shorts-pill">📐 1080×1920 (9:16)</span>
       <span class="shorts-pill">💾 ${sizeText}</span>
+      ${modePill}
       ${voicePill}
     `;
   }
@@ -2275,7 +2341,7 @@ async function generateRouteShortVideo() {
   const loading = document.getElementById("shorts-gen-loading");
 
   const customFilename = filenameInput ? filenameInput.value.trim() : "";
-  const audioMode = audioSelect ? audioSelect.value : "voice_and_music";
+  const audioMode = audioSelect ? audioSelect.value : "voice_only";
   const voicePreset = voiceSelect ? voiceSelect.value : "zephyr_cheerful";
   const pronunciationMode = pronSelect ? pronSelect.value : "phonetic_tr";
 
@@ -2297,14 +2363,30 @@ async function generateRouteShortVideo() {
 
     if (res.ok && res.data && res.data.success) {
       const d = res.data;
-      playShortInModal(d.stream_url, d.filename, d.file_path, d.duration, d.size_bytes, d.voice_engine_used || "");
+      playShortInModal(
+        d.stream_url,
+        d.filename,
+        d.file_path,
+        d.duration,
+        d.size_bytes,
+        d.voice_engine_used || "",
+        d.audio_mode_used || ""
+      );
       const badge = document.getElementById("shorts-result-badge");
       if (badge) {
-        badge.innerText = d.audio_fallback_note
+        badge.innerText = d.audio_mode_used === "music"
           ? `🎉 Shorts Üretildi (Fon Müziği ile): ${d.filename}`
           : `🎉 Shorts Üretildi & Yerel Klasöre Kaydedildi: ${d.filename}`;
       }
-      showAlert(`🎬 Shorts videosu oluşturuldu ve '${d.relative_path}' olarak kaydedildi!`);
+      const statusEl = document.getElementById("shorts-voice-preview-status");
+      if (statusEl && d.audio_fallback_note) {
+        statusEl.innerText = `ℹ️ ${d.audio_fallback_note}`;
+      }
+      showAlert(
+        d.audio_fallback_note
+          ? `🎬 '${d.relative_path}' kaydedildi. (${d.audio_fallback_note})`
+          : `🎬 Shorts videosu oluşturuldu ve '${d.relative_path}' olarak kaydedildi!`
+      );
       loadShortsHistory();
     } else {
       let msg = res.error || "Video oluşturulamadı";

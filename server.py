@@ -23,7 +23,13 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from scripts.shorts_generator import generate_route_short, get_route_shorts_preview, list_generated_shorts, SHORTS_DIR
+from scripts.shorts_generator import (
+    generate_route_short,
+    get_route_shorts_preview,
+    list_generated_shorts,
+    SHORTS_DIR,
+    synthesize_voice_preview_mp3,
+)
 
 CONTENT_DIR = BASE_DIR / "content"
 ROUTES_DIR = CONTENT_DIR / "routes"
@@ -593,9 +599,32 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json({"error": "Görsel kaydedilemedi. Lütfen geçerli bir resim yapıştırın veya yükleyin."}, 400)
             return
 
+        elif path == "/api/shorts/voice-preview":
+            voice_preset = body.get("voice_preset", "zephyr_cheerful")
+            pronunciation_mode = body.get("pronunciation_mode", "phonetic_tr")
+            try:
+                mp3_bytes, engine_used, note = synthesize_voice_preview_mp3(
+                    voice_preset=voice_preset,
+                    pronunciation_mode=pronunciation_mode,
+                )
+                if not mp3_bytes:
+                    self.send_json({"success": False, "error": note or "Ses önizlemesi üretilemedi."}, 500)
+                    return
+                data_url = "data:audio/mpeg;base64," + base64.b64encode(mp3_bytes).decode("ascii")
+                self.send_json({
+                    "success": True,
+                    "audio_data_url": data_url,
+                    "voice_preset": voice_preset,
+                    "voice_engine_used": engine_used,
+                    "note": note,
+                })
+            except Exception as e:
+                self.send_json({"success": False, "error": f"Ses önizleme hatası: {e}"}, 500)
+            return
+
         elif path.startswith("/api/routes/") and path.endswith("/generate-short"):
             route_id = path.split("/")[3]
-            audio_mode = body.get("audio_mode", "voice_and_music")
+            audio_mode = body.get("audio_mode", "voice_only")
             custom_filename = body.get("custom_filename")
             max_duration = body.get("max_duration", 58.0)
             pronunciation_mode = body.get("pronunciation_mode", "phonetic_tr")
@@ -608,6 +637,11 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
                     max_duration=max_duration,
                     pronunciation_mode=pronunciation_mode,
                     voice_preset=voice_preset,
+                )
+                print(
+                    f"[Shorts] route={route_id} audio={audio_mode} voice={voice_preset} "
+                    f"pron={pronunciation_mode} -> engine={res.get('voice_engine_used')}",
+                    flush=True,
                 )
                 self.send_json(res)
             except FileNotFoundError as e:

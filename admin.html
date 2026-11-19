@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="src/style.css?v=3.2">
-  <link rel="stylesheet" href="src/admin.css?v=3.2">
+  <link rel="stylesheet" href="src/style.css?v=3.4">
+  <link rel="stylesheet" href="src/admin.css?v=3.4">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body class="admin-body">
@@ -515,21 +515,27 @@
 
             <div class="form-group">
               <label for="shorts-audio-mode">Seslendirme & Fon Müziği:</label>
-              <select id="shorts-audio-mode" class="admin-select" style="max-width: 100%; width: 100%;">
-                <option value="voice_and_music" selected>🎙️ Türkçe Seslendirme + Sinematik Fon Müziği</option>
-                <option value="music">🎵 Sadece Sinematik Fon Müziği</option>
+              <select id="shorts-audio-mode" class="admin-select" style="max-width: 100%; width: 100%;" onchange="toggleShortsVoiceControls()">
+                <option value="voice_only" selected>🎙️ Sadece Türkçe Seslendirme (Fon Müziksiz)</option>
+                <option value="voice_and_music">🎵 Türkçe Seslendirme + Sinematik Fon Müziği</option>
+                <option value="music">🎼 Sadece Sinematik Fon Müziği</option>
                 <option value="silent">🔇 Sessiz Video</option>
               </select>
             </div>
 
             <div class="form-group">
               <label for="shorts-voice-preset">Konuşmacı Sesi:</label>
-              <select id="shorts-voice-preset" class="admin-select" style="max-width: 100%; width: 100%;">
-                <option value="zephyr_cheerful" selected>🌟 Zephyr — Canlı & Neşeli Kadın Spiker (Gemini Neural)</option>
-                <option value="puck_energetic">⚡ Puck — Enerjik & Neşeli Erkek Spiker (Gemini Neural)</option>
-                <option value="aoede_warm">🎙️ Aoede — Sıcak & Samimi Gezi Anlatımı (Gemini Neural)</option>
-                <option value="fenrir_adventure">🔥 Fenrir — Coşkulu Macera Spikeri (Gemini Neural)</option>
-              </select>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="shorts-voice-preset" class="admin-select" style="flex: 1; min-width: 0; max-width: 100%;">
+                  <option value="zephyr_cheerful" selected>🌟 Zephyr — Canlı & Neşeli Kadın Spiker (Gemini Neural)</option>
+                  <option value="puck_energetic">⚡ Puck — Enerjik & Neşeli Erkek Spiker (Gemini Neural)</option>
+                  <option value="aoede_warm">🎙️ Aoede — Sıcak & Samimi Gezi Anlatımı (Gemini Neural)</option>
+                  <option value="fenrir_adventure">🔥 Fenrir — Coşkulu Macera Spikeri (Gemini Neural)</option>
+                </select>
+                <button type="button" id="btn-preview-voice" class="btn-sug-action" style="white-space: nowrap; padding: 8px 12px;" onclick="previewSelectedShortsVoice()">🔊 Sesi Dinle</button>
+              </div>
+              <audio id="shorts-voice-preview-audio" class="hidden"></audio>
+              <small id="shorts-voice-preview-status" class="helper-text" style="display: block; margin-top: 5px; color: #475569;"></small>
             </div>
 
             <div class="form-group">
@@ -597,6 +603,6 @@
     </div>
   </div>
 
-  <script src="src/admin.js?v=3.2"></script>
+  <script src="src/admin.js?v=3.4"></script>
 </body>
 </html>

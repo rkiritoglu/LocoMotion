@@ -25,7 +25,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from scripts.neural_tts import synthesize_gemini_tts, VOICE_PRESETS, resolve_voice_preset
+from scripts.neural_tts import (
+    get_last_gemini_status,
+    resolve_voice_preset,
+    synthesize_gemini_tts,
+    VOICE_PRESETS,
+)
 from scripts.pronunciation import analyze_and_prepare_narration, preview_route_pronunciations
 
 CONTENT_DIR = BASE_DIR / "content"
@@ -868,15 +873,14 @@ def _fetch_google_tts_bytes(text, tl_code="tr"):
     return bytes(raw_bytes) if len(raw_bytes) >= 500 else None
 
 
-def _master_vocal_mp3(raw_bytes, out_path, is_neural=True, fallback_rubberband=None):
+def _master_vocal_mp3(raw_bytes, out_path, is_neural=True, fallback_filter=None):
     """Apply bright, lively vocal mastering via ffmpeg and write final MP3."""
     raw_file = out_path.parent / f"{out_path.stem}_raw.mp3"
     raw_file.write_bytes(raw_bytes)
-    rb_filter = fallback_rubberband or "rubberband=tempo=1.12:pitch=1.08:formant=preserved"
     af = (
         "highpass=f=85,treble=g=1.5:f=5000,dynaudnorm=f=150:g=9"
         if is_neural
-        else f"{rb_filter},treble=g=2.5:f=4000,equalizer=f=2800:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=11"
+        else (fallback_filter or VOICE_PRESETS["zephyr_cheerful"]["fallback_filter"])
     )
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
@@ -899,10 +903,11 @@ def synthesize_scene_tts(
     pronunciation_mode="phonetic_tr",
     voice_preset="zephyr_cheerful",
 ):
-    """Synthesize lively scene narration (Gemini Native Neural first, buoyant rubberband Google TTS fallback)."""
+    """Synthesize lively scene narration (Gemini Native Neural first, distinct preset fallback)."""
     voice_preset = resolve_voice_preset(voice_preset)
     cfg = VOICE_PRESETS[voice_preset]
-    rb_filter = cfg["fallback_rubberband"]
+    fb_filter = cfg["fallback_filter"]
+    fb_label = cfg["fallback_label"]
 
     prep = analyze_and_prepare_narration(
         text,
@@ -927,7 +932,7 @@ def synthesize_scene_tts(
         if dur > 0.2:
             return dur, prep, eng_label
 
-    # Fallback path: Google Translate TTS + formant-preserved upbeat rubberband mastering
+    # Fallback path: Google Translate TTS + distinct vocal-tract/pitch preset mastering
     segments = prep.get("segments", [])
     if pronunciation_mode == "multilingual_tts" and len(segments) > 1:
         seg_files = []
@@ -938,7 +943,7 @@ def synthesize_scene_tts(
                 ok_multi = False
                 break
             seg_path = out_path.parent / f"{out_path.stem}_seg_{idx}.mp3"
-            _master_vocal_mp3(seg_bytes, seg_path, is_neural=False, fallback_rubberband=rb_filter)
+            _master_vocal_mp3(seg_bytes, seg_path, is_neural=False, fallback_filter=fb_filter)
             seg_files.append(seg_path)
 
         if ok_multi and len(seg_files) > 1:
@@ -966,13 +971,35 @@ def synthesize_scene_tts(
             if res.returncode == 0:
                 dur = _probe_media(out_path).get("duration", 0.0)
                 if dur > 0.2:
-                    return dur, prep, "Google TTS (Canlı Formant)"
+                    return dur, prep, fb_label
 
     tr_bytes = _fetch_google_tts_bytes(prep["spoken_tr"], tl_code="tr")
     if not tr_bytes:
         return None, prep, None
-    dur = _master_vocal_mp3(tr_bytes, out_path, is_neural=False, fallback_rubberband=rb_filter)
-    return (dur if dur > 0.2 else None), prep, "Google TTS (Canlı Formant)"
+    dur = _master_vocal_mp3(tr_bytes, out_path, is_neural=False, fallback_filter=fb_filter)
+    return (dur if dur > 0.2 else None), prep, fb_label
+
+
+def synthesize_voice_preview_mp3(voice_preset="zephyr_cheerful", pronunciation_mode="phonetic_tr"):
+    """Synthesize a short MP3 voice sample so admins can audition each speaker preset."""
+    voice_preset = resolve_voice_preset(voice_preset)
+    sample = "Hazır mısınız? LocoMotion ile rayların ötesinde unutulmaz bir tren yolculuğuna çıkıyoruz!"
+    with tempfile.TemporaryDirectory(prefix="locomotion_voice_preview_") as tmp_dir:
+        tmp_mp3 = Path(tmp_dir) / "preview.mp3"
+        dur, _, engine_used = synthesize_scene_tts(
+            sample,
+            tmp_mp3,
+            country="İskoçya",
+            title="LocoMotion",
+            pronunciation_mode=pronunciation_mode,
+            voice_preset=voice_preset,
+        )
+        if not dur or not tmp_mp3.exists():
+            return None, None, "Ses önizlemesi üretilemedi."
+        quota_note = None
+        if engine_used and "(Yedek Motor)" in engine_used and get_last_gemini_status() == "quota_exceeded":
+            quota_note = "Gemini TTS günlük ücretsiz kotası (10 istek/model) dolduğu için yedek ses profiliyle önizlendi."
+        return tmp_mp3.read_bytes(), engine_used, quota_note
 
 
 def generate_ambient_music(total_dur, out_wav, volume=0.18):
@@ -1015,7 +1042,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
     music_wav = Path(tmp_dir) / "ambient_music.wav"
     speech_clips = [sc.get("tts_path") for sc in scenes if sc.get("tts_path")]
 
-    if audio_mode == "voice_and_music" and speech_clips:
+    if audio_mode in ("voice_only", "voice_and_music") and speech_clips:
         last_speech_end = 0.0
         for i, sc in enumerate(scenes):
             if sc.get("tts_path") and sc.get("tts_dur"):
@@ -1023,10 +1050,17 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
                 last_speech_end = max(last_speech_end, start_offsets[i] + SPEECH_LEAD_IN + eff_tts)
         audio_dur = max(total_dur, round(last_speech_end + 0.55, 3))
 
-        generate_ambient_music(audio_dur, music_wav, volume=0.085)
-        inputs = ["-i", str(music_wav)]
-        filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
-        mix_labels = ["[mus]"]
+        if audio_mode == "voice_only":
+            inputs = ["-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo:d={audio_dur:.3f}"]
+            filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[base]"]
+            mix_labels = ["[base]"]
+            speech_vol = "1.15"
+        else:
+            generate_ambient_music(audio_dur, music_wav, volume=0.085)
+            inputs = ["-i", str(music_wav)]
+            filter_parts = ["[0:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[mus]"]
+            mix_labels = ["[mus]"]
+            speech_vol = "1.35"
 
         in_idx = 1
         for i, sc in enumerate(scenes):
@@ -1040,7 +1074,7 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
             lbl = f"[sp{i}]"
             filter_parts.append(
                 f"[{in_idx}:a]{tempo_chain}aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,"
-                f"volume=1.35,adelay={delay_ms}|{delay_ms}{lbl}"
+                f"volume={speech_vol},adelay={delay_ms}|{delay_ms}{lbl}"
             )
             mix_labels.append(lbl)
             in_idx += 1
@@ -1057,8 +1091,17 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
         ]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode == 0:
-            return out_audio, "voice_and_music", fallback_note
+            return out_audio, audio_mode, fallback_note
         fallback_note = "Ses miksajı sırasında hata oluştu; fon müziği moduna geçildi."
+
+    if audio_mode == "voice_only" and not speech_clips:
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "lavfi", "-i", f"anullsrc=r=44100:cl=stereo:d={total_dur:.2f}",
+            str(out_audio),
+        ]
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        return out_audio, "silent", "Seslendirme servisine ulaşılamadığı için video sessiz üretildi."
 
     if audio_mode == "voice_and_music" and not speech_clips:
         fallback_note = "Türkçe seslendirme servisine ulaşılamadığı için sinematik fon müziği ile üretildi."
@@ -1075,15 +1118,15 @@ def get_route_shorts_preview(route_id):
 
 def generate_route_short(
     route_id,
-    audio_mode="voice_and_music",
+    audio_mode="voice_only",
     custom_filename=None,
     max_duration=DEFAULT_MAX_DURATION,
     pronunciation_mode="phonetic_tr",
     voice_preset="zephyr_cheerful",
 ):
     """Generate a vertical 1080x1920 Shorts .mp4 video saved under exports/shorts/."""
-    if audio_mode not in ("voice_and_music", "music", "silent"):
-        audio_mode = "voice_and_music"
+    if audio_mode not in ("voice_only", "voice_and_music", "music", "silent"):
+        audio_mode = "voice_only"
     if pronunciation_mode not in ("phonetic_tr", "multilingual_tts"):
         pronunciation_mode = "phonetic_tr"
     voice_preset = resolve_voice_preset(voice_preset)
@@ -1103,7 +1146,7 @@ def generate_route_short(
         tmp = Path(tmp_dir)
 
         # 1. Optional lively Neural TTS synthesis per scene
-        if audio_mode == "voice_and_music":
+        if audio_mode in ("voice_only", "voice_and_music"):
             for i, sc in enumerate(scenes):
                 mp3_path = tmp / f"tts_{i}.mp3"
                 tts_dur, _, engine_used = synthesize_scene_tts(
@@ -1256,6 +1299,21 @@ def generate_route_short(
     probe = _probe_media(target_path)
     actual_dur = round(probe.get("duration") or total_dur, 2)
     size_bytes = probe.get("size_bytes") or target_path.stat().st_size
+    chosen_engine = (
+        max(set(voice_engines), key=voice_engines.count)
+        if voice_engines
+        else ("Fon Müziği" if effective_audio_mode == "music" else "Sessiz")
+    )
+    if (
+        audio_mode in ("voice_only", "voice_and_music")
+        and "(Yedek Motor)" in chosen_engine
+        and get_last_gemini_status() == "quota_exceeded"
+        and not fallback_note
+    ):
+        fallback_note = (
+            "Gemini TTS günlük ücretsiz kotası (10 istek/model) dolduğu için "
+            "seçilen konuşmacı profili yedek ses motoruyla uygulandı."
+        )
 
     return {
         "success": True,
@@ -1275,11 +1333,7 @@ def generate_route_short(
         "audio_fallback_note": fallback_note,
         "pronunciation_mode": pronunciation_mode,
         "voice_preset": voice_preset,
-        "voice_engine_used": (
-            max(set(voice_engines), key=voice_engines.count)
-            if voice_engines
-            else ("Fon Müziği" if effective_audio_mode == "music" else "Sessiz")
-        ),
+        "voice_engine_used": chosen_engine,
         "detected_languages": pron_summary.get("detected_languages", []),
         "pronunciation_replacements": pron_summary.get("replacements", []),
     }
@@ -1314,7 +1368,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="LocoMotion Rota Shorts Video Üretici")
     parser.add_argument("route_id", help="content/routes/ altındaki rota klasör adı")
-    parser.add_argument("--audio", default="voice_and_music", choices=["voice_and_music", "music", "silent"])
+    parser.add_argument("--audio", default="voice_only", choices=["voice_only", "voice_and_music", "music", "silent"])
     parser.add_argument("--pronunciation", default="phonetic_tr", choices=["phonetic_tr", "multilingual_tts"])
     parser.add_argument("--voice", default="zephyr_cheerful", choices=list(VOICE_PRESETS.keys()))
     parser.add_argument("--name", default=None, help="Özel dosya adı")

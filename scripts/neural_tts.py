@@ -5,10 +5,12 @@ Uses Python standard library only + ffmpeg for PCM-to-MP3 vocal mastering.
 """
 
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +21,10 @@ import urllib.request
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_FILE = BASE_DIR / "config.json"
+TTS_CACHE_DIR = BASE_DIR / "exports" / "shorts" / ".tts_cache"
+
+_DAILY_EXHAUSTED_UNTIL = {}
+_LAST_GEMINI_STATUS = "idle"
 
 GEMINI_TTS_MODELS = [
     "gemini-3.8-flash-tts",
@@ -42,33 +48,57 @@ LANG_NAME_MAP = {
 VOICE_PRESETS = {
     "zephyr_cheerful": {
         "label": "Zephyr Neural (Canlı & Neşeli Kadın)",
+        "fallback_label": "Zephyr — Canlı Kadın (Yedek Motor)",
         "gemini_voice": "Zephyr",
         "speech_style": "cheerful, bright, smiling, lively, upbeat Turkish travel host",
         "short_say_prefix": "Say cheerfully and lively in Turkish",
-        "fallback_rubberband": "rubberband=tempo=1.12:pitch=1.08:formant=preserved",
+        "fallback_filter": (
+            "rubberband=tempo=1.10:pitch=1.07:formant=preserved,"
+            "treble=g=2.5:f=4000,dynaudnorm=f=150:g=10"
+        ),
     },
     "puck_energetic": {
         "label": "Puck Neural (Enerjik & Neşeli Erkek)",
+        "fallback_label": "Puck — Enerjik Erkek (Yedek Motor)",
         "gemini_voice": "Puck",
         "speech_style": "upbeat, energetic, friendly, enthusiastic male travel host",
         "short_say_prefix": "Say energetically and cheerfully in Turkish",
-        "fallback_rubberband": "rubberband=tempo=1.11:pitch=0.88:formant=preserved",
+        "fallback_filter": (
+            "rubberband=tempo=1.08:pitch=0.62:formant=shifted,"
+            "highpass=f=75,equalizer=f=160:width_type=q:width=1.0:g=3.0,"
+            "equalizer=f=2800:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=10"
+        ),
     },
     "aoede_warm": {
         "label": "Aoede Neural (Sıcak & Samimi Gezi)",
+        "fallback_label": "Aoede — Sıcak Gezi (Yedek Motor)",
         "gemini_voice": "Aoede",
         "speech_style": "warm, breezy, inviting, joyful travel storyteller",
         "short_say_prefix": "Say warmly and joyfully in Turkish",
-        "fallback_rubberband": "rubberband=tempo=1.06:pitch=1.02:formant=preserved",
+        "fallback_filter": (
+            "rubberband=tempo=0.96:pitch=0.92:formant=preserved,"
+            "equalizer=f=280:width_type=q:width=1.0:g=2.5,"
+            "lowpass=f=6800,dynaudnorm=f=150:g=9"
+        ),
     },
     "fenrir_adventure": {
         "label": "Fenrir Neural (Coşkulu Macera)",
+        "fallback_label": "Fenrir — Derin Erkek (Yedek Motor)",
         "gemini_voice": "Fenrir",
         "speech_style": "excitable, passionate, adventurous, upbeat storyteller",
         "short_say_prefix": "Say excitedly and passionately in Turkish",
-        "fallback_rubberband": "rubberband=tempo=1.10:pitch=0.84:formant=preserved",
+        "fallback_filter": (
+            "rubberband=tempo=1.02:pitch=0.54:formant=shifted,"
+            "highpass=f=65,equalizer=f=120:width_type=q:width=1.0:g=4.0,"
+            "equalizer=f=2400:width_type=q:width=1.2:g=2.0,dynaudnorm=f=150:g=10"
+        ),
     },
 }
+
+
+def get_last_gemini_status():
+    """Return status code from the most recent Gemini TTS synthesis attempt."""
+    return _LAST_GEMINI_STATUS
 
 PRESET_ALIASES = {
     "emel_cheerful": "zephyr_cheerful",
@@ -199,14 +229,14 @@ def synthesize_gemini_tts(
 ):
     """
     Synthesize lively neural speech via Gemini Native TTS REST API and master to MP3.
+    Uses local MP3 disk cache and daily quota cooldowns to avoid redundant 429 stalls.
     Returns (True, preset_label) on success or (False, None) on failure.
     """
+    global _LAST_GEMINI_STATUS
+
     clean_text = _normalize_spoken_text(text)
     if not clean_text:
-        return False, None
-
-    api_key = _get_gemini_api_key()
-    if not api_key:
+        _LAST_GEMINI_STATUS = "error"
         return False, None
 
     preset_key = resolve_voice_preset(preset)
@@ -218,7 +248,32 @@ def synthesize_gemini_tts(
     out_path = Path(out_mp3_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Check disk cache first to preserve scarce daily neural quota
+    cache_key = hashlib.sha256(f"{preset_key}|{pronunciation_mode}|{clean_text}".encode("utf-8")).hexdigest()
+    cache_file = TTS_CACHE_DIR / f"{cache_key}.mp3"
+    if cache_file.exists() and cache_file.stat().st_size >= 1000:
+        cached_dur = _probe_duration(cache_file)
+        if 0.3 <= cached_dur <= max_sane_dur:
+            try:
+                shutil.copyfile(cache_file, out_path)
+                _LAST_GEMINI_STATUS = "cache"
+                return True, cfg["label"]
+            except Exception:
+                pass
+
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        _LAST_GEMINI_STATUS = "no_key"
+        return False, None
+
+    saw_quota = False
+    now_ts = time.time()
+
     for model in GEMINI_TTS_MODELS:
+        if _DAILY_EXHAUSTED_UNTIL.get(model, 0) > now_ts:
+            saw_quota = True
+            continue
+
         payload = _build_model_payload(
             model,
             clean_text,
@@ -262,6 +317,12 @@ def synthesize_gemini_tts(
             if res.returncode == 0 and out_path.exists() and out_path.stat().st_size >= 1000:
                 dur = _probe_duration(out_path)
                 if 0.3 <= dur <= max_sane_dur:
+                    try:
+                        TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(out_path, cache_file)
+                    except Exception:
+                        pass
+                    _LAST_GEMINI_STATUS = "ok"
                     return True, cfg["label"]
                 print(
                     f"Gemini TTS ({model}): anomalous duration {dur:.2f}s for {word_count} words (max {max_sane_dur:.1f}s)",
@@ -274,9 +335,21 @@ def synthesize_gemini_tts(
                 continue
             print(f"Gemini TTS ({model}): ffmpeg conversion failed ({res.returncode})", file=sys.stderr)
         except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", "ignore")
+            except Exception:
+                pass
             print(f"Gemini TTS ({model}): HTTP {exc.code}", file=sys.stderr)
             if exc.code == 429:
-                time.sleep(1.0)
+                saw_quota = True
+                m_delay = re.search(r'"retryDelay":\s*"(\d+)s"', err_body)
+                retry_sec = int(m_delay.group(1)) if m_delay else 0
+                is_daily = ("PerDay" in err_body) or ("limit: 0" in err_body) or (retry_sec > 60)
+                if is_daily:
+                    _DAILY_EXHAUSTED_UNTIL[model] = time.time() + 1800
+                else:
+                    time.sleep(1.5)
         except Exception as exc:
             print(f"Gemini TTS ({model}): {type(exc).__name__}", file=sys.stderr)
         finally:
@@ -286,6 +359,7 @@ def synthesize_gemini_tts(
             except Exception:
                 pass
 
+    _LAST_GEMINI_STATUS = "quota_exceeded" if saw_quota else "error"
     return False, None
 
 
