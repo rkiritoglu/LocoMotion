@@ -711,20 +711,44 @@ Tren son virajları alarak Toce Vadisi'ne iniyor ve İtalya'nın önemli demiryo
 
 let routesData = [
   {
+    id: "california-zephyr-1795090986",
+    title: "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+    routeName: "California Zephyr",
+    country: "Kayalık Dağlar & Sierra Nevada, ABD",
+    category: "Dağ Manzarası",
+    tags: ["Dağ Manzarası", "Tarihi Hat"],
+    heroImage: "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Chicago'dan San Francisco Körfezi'ne uzanan kıtalararası demiryolu destanı; Kayalık Dağlar, Colorado Nehri kanyonları ve karlı Sierra Nevada geçitleriyle unutulmaz bir yolculuk.",
+    distance: "3,924 km",
+    duration: "51 Saat",
+    locomotive: "GE Genesis P42DC Çift Lokomotif & Superliner",
+    markdownPath: "content/routes/california-zephyr-1795090986/index.md",
+    createdAt: 1795097820,
+    coordinates: [
+      { name: "Chicago Union Station", lat: 41.8787, lng: -87.6403, desc: "Büyük Göller kıyısından kıtalararası başlangıç" },
+      { name: "Denver Union Station", lat: 39.7528, lng: -105.0002, desc: "Kayalık Dağlar etekleri ve Moffat Tüneli tırmanışı" },
+      { name: "Glenwood Canyon", lat: 39.5505, lng: -107.3248, desc: "Colorado Nehri boyunca uzanan kızıl kaya kanyonları" },
+      { name: "Donner Pass (Sierra Nevada)", lat: 39.3183, lng: -120.3292, desc: "Karlı yüksek dağ geçidi" },
+      { name: "Emeryville (San Francisco)", lat: 37.8404, lng: -122.2921, desc: "Pasifik Okyanusu kıyısında varış" }
+    ]
+  },
+  {
     id: "centovalli-express",
-    title: "Yüz Vadinin Masalı: Centovalli Panoramik Treni",
+    title: "Yüz Vadinin Masalı: Centovalli Panoramik Treni ile İsviçre'den İtalya'ya",
     routeName: "Ferrovia Vigezzina-Centovalli",
-    country: "İsviçre & İtalya",
+    country: "İsviçre & İtalya (Ticino - Piyemonte)",
     category: "Dağ Manzarası",
     tags: ["Dağ Manzarası", "Tarihi Hat", "Panoramik Tren"],
-    heroImage: "content/routes/centovalli-express/images/centovalli-train.jpg",
+    heroImage: "content/routes/centovalli-express/images/ai-ref-1795095039.jpg",
     fallbackHero: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=800&q=80",
     excerpt: "Locarno'dan Domodossola'ya 83 viyadük ve 31 tünel aşarak İsviçre ve İtalya Alplerini kestane ormanları arasından birleştiren Yüz Vadi masalı.",
-    distance: "52 km",
-    duration: "1s 50dk",
+    distance: "52.2 km",
+    duration: "Yaklaşık 2 Saat",
     locomotive: "ABe 4/8 Panoramik Elektrikli Tren",
     markdownPath: "content/routes/centovalli-express/index.md",
     content: centovalliMarkdownContent,
+    createdAt: 1795094421,
     coordinates: [
       { name: "Locarno (Lago Maggiore)", lat: 46.1711, lng: 8.7997, desc: "İsviçre başlangıç garı, palmiyeler ve göl kıyısı" },
       { name: "Intragna", lat: 46.1772, lng: 8.6975, desc: "65 metrelik tarihi çan kulesi & vadi kapısı" },
@@ -735,31 +759,167 @@ let routesData = [
     ]
   },
   {
-    id: "jacobite-steam-train",
-    title: "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni",
-    routeName: "The Jacobite Steam Train",
-    country: "İskoçya, Birleşik Krallık",
-    category: "Buharlı Tren",
-    tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"],
-    heroImage: "content/routes/jacobite-steam-train/images/glenfinnan-viaduct.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=800&q=80",
-    excerpt: "21 kemerli devasa Glenfinnan Viyadüğü'nden süzülen duman, Loch Shiel'in puslu suları ve 1745 Jakobit İsyanı'nın izinde nostaljik bir Highland serüveni.",
-    distance: "67 km (42 mil)",
-    duration: "2s 15dk",
-    locomotive: "LMS Stanier Class 5 (Black Five)",
-    markdownPath: "content/routes/jacobite-steam-train/index.md",
-    content: jacobiteMarkdownContent,
+    id: "rocky-mountaineer",
+    title: "Vahşi Batının Zirvesi: Rocky Mountaineer ile Kanada Kanyonları",
+    routeName: "First Passage to the West",
+    country: "Kanada (British Columbia & Alberta)",
+    category: "Dağ Manzarası",
+    tags: ["Dağ Manzarası", "Lüks & Gece Treni"],
+    heroImage: "content/routes/rocky-mountaineer/images/rocky-mountains.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Vancouver'dan Banff'a sadece gündüzleri çalışan, çift katlı cam kubbeli 'GoldLeaf' vagonlarıyla bozayıların ve buzulların arasından geçen görsel şölen.",
+    distance: "900 km",
+    duration: "2 Gün (Sadece Gündüz Seyahati)",
+    locomotive: "EMD GP40-2W / SD70M Dizel Lokomotif",
+    markdownPath: "content/routes/rocky-mountaineer/index.md",
+    content: rockyMarkdownContent,
+    createdAt: 1794918436,
     coordinates: [
-      { name: "Fort William", lat: 56.8198, lng: -5.1052, desc: "Başlangıç Garı, Ben Nevis eteği" },
-      { name: "Glenfinnan Viyadüğü", lat: 56.8763, lng: -5.4317, desc: "21 kemerli ikonik beton viyadük & Loch Shiel" },
-      { name: "Arisaig", lat: 56.9112, lng: -5.8458, desc: "Britanya'nın en batı demiryolu istasyonu" },
-      { name: "Morar", lat: 56.9715, lng: -5.8234, desc: "Derin göl & Gümüş Kumsallar" },
-      { name: "Mallaig", lat: 57.0065, lng: -5.8286, desc: "Son Durak: Atlantik balıkçı limanı & Skye feribotu" }
+      { name: "Vancouver Garı", lat: 49.2827, lng: -123.1207, desc: "Pasifik Okyanusu kıyısından ayrılış" },
+      { name: "Kamloops", lat: 50.6745, lng: -120.3273, desc: "Fraser Nehri kıyısında gece konaklaması" },
+      { name: "Continental Divide", lat: 51.4500, lng: -116.2800, desc: "Kıta bölünmesi ve Spiral Tüneller" },
+      { name: "Banff Milli Parkı", lat: 51.1784, lng: -115.5708, desc: "Buzul gölleri ve heybetli zirveler" }
+    ]
+  },
+  {
+    id: "rovos-rail",
+    title: "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
+    routeName: "The Pride of Africa",
+    country: "Güney Afrika",
+    category: "Lüks & Gece Treni",
+    tags: ["Lüks & Gece Treni", "Tarihi Hat"],
+    heroImage: "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Pretoria'dan Cape Town'a uzanan, arkasında açık hava gözlem balkonu olan 1920'ler Edward tarzı dünyanın en lüks ahşap safari treni.",
+    distance: "1,600 km",
+    duration: "3 Gün / 2 Gece",
+    locomotive: "Klasik Buharlı (Class 19D / 25NC) & Dizel Safari Lokomotifi",
+    markdownPath: "content/routes/rovos-rail/index.md",
+    content: rovosMarkdownContent,
+    createdAt: 1794918435,
+    coordinates: [
+      { name: "Pretoria Capital Park", lat: -25.7583, lng: 28.1894, desc: "Özel sömürge tarzı tren garı" },
+      { name: "Kimberley Büyük Çukur", lat: -28.7419, lng: 24.7719, desc: "Tarihi elmas madeni şehri" },
+      { name: "Matjiesfontein (Karoo)", lat: -33.2306, lng: 20.5817, desc: "Viktorya dönemi vaha kasabası" },
+      { name: "Cape Town Garı", lat: -33.9249, lng: 18.4241, desc: "Masa Dağı gölgesinde varış" }
+    ]
+  },
+  {
+    id: "sunrise-izumo",
+    title: "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
+    routeName: "Sunrise Izumo & Seto",
+    country: "Japonya (Honshu & Shikoku)",
+    category: "Lüks & Gece Treni",
+    tags: ["Lüks & Gece Treni", "Tarihi Hat"],
+    heroImage: "content/routes/sunrise-izumo/images/ai-ref-1795084289.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Tokyo'nun neon ışıklarından gece yarısı hareket edip Seto İç Denizi'ne uzanan, geleneksel 'Nobi Nobi' tatami halılı yatakları ve ahşap kabinleriyle ünlü Japon gece treni.",
+    distance: "953 km",
+    duration: "Yaklaşık 12 Saat",
+    locomotive: "285 Series Sunrise Express Çift Katlı Elektrikli Dizi",
+    markdownPath: "content/routes/sunrise-izumo/index.md",
+    content: sunriseMarkdownContent,
+    createdAt: 1794918434,
+    coordinates: [
+      { name: "Tokyo İstasyonu", lat: 35.6812, lng: 139.7671, desc: "Gece yarısı neon ışıklı kalkış" },
+      { name: "Fuji Dağı Geçişi", lat: 35.1610, lng: 138.6766, desc: "Sabahın ilk ışıklarında Fuji silueti" },
+      { name: "Okayama Garı", lat: 34.6653, lng: 133.9180, desc: "Trene ikiye ayrılma noktası" },
+      { name: "Izumoshi / Takamatsu", lat: 35.3606, lng: 132.7554, desc: "Seto Denizi ve tarihi Şinto tapınağı" }
+    ]
+  },
+  {
+    id: "kandy-ella",
+    title: "Zümrüt Tepeler ve 9 Kemerli Köprü: Kandy - Ella Mavi Treni",
+    routeName: "Sri Lanka Highland Line",
+    country: "Sri Lanka",
+    category: "Tarihi Hat",
+    tags: ["Tarihi Hat", "Dağ Manzarası"],
+    heroImage: "content/routes/kandy-ella/images/ai-ref-1795083788.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Pencerelerinden sarkan gezginlerin Seylan çay toplayıcılarını selamladığı, sisli Demodara 9 Kemerli Köprüsü'nden geçen masalsı mavi tren serüveni.",
+    distance: "140 km",
+    duration: "6 - 7 Saat",
+    locomotive: "Class S12 Mavi Dizel Lokomotif",
+    markdownPath: "content/routes/kandy-ella/index.md",
+    content: kandyEllaMarkdownContent,
+    createdAt: 1794918433,
+    coordinates: [
+      { name: "Kandy Garı", lat: 7.2906, lng: 80.6337, desc: "Tarihi krallık başkenti" },
+      { name: "Nuwara Eliya (Nanu Oya)", lat: 6.9497, lng: 80.7891, desc: "Küçük İngiltere ve çay fabrikaları" },
+      { name: "Nine Arches Bridge", lat: 6.8770, lng: 81.0608, desc: "Ormanın kalbindeki 9 kemerli taş viyadük" },
+      { name: "Ella", lat: 6.8667, lng: 81.0466, desc: "Ella Kayası ve sisli varış" }
+    ]
+  },
+  {
+    id: "tren-a-las-nubes",
+    title: "Bulutların Treni: Tren a las Nubes ile And Dağları'nın Göğüne",
+    routeName: "Tren a las Nubes",
+    country: "Arjantin",
+    category: "Dağ Manzarası",
+    tags: ["Dağ Manzarası", "Tarihi Hat"],
+    heroImage: "content/routes/tren-a-las-nubes/images/ai-ref-1795081119.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Salta'dan 4,220 metre irtifaya tırmanarak gökyüzünde süzülen, devasa La Polvorilla çelik viyadüğü ve antik İnka topraklarının izindeki baş döndürücü hat.",
+    distance: "217 km",
+    duration: "Yaklaşık 8 Saat",
+    locomotive: "General Motors GT22CU Yüksek İrtifa Dizel Lokomotifi",
+    markdownPath: "content/routes/tren-a-las-nubes/index.md",
+    content: trenNubesMarkdownContent,
+    createdAt: 1794918432,
+    coordinates: [
+      { name: "Salta İstasyonu", lat: -24.7859, lng: -65.4117, desc: "1187m rakımlı tarihi başlangıç" },
+      { name: "San Antonio de los Cobres", lat: -24.2255, lng: -66.3186, desc: "3775m yüksek And kasabası" },
+      { name: "La Polvorilla Viyadüğü", lat: -24.2044, lng: -66.4147, desc: "4220m rakımda bulutların üstündeki viyadük" }
+    ]
+  },
+  {
+    id: "flam-railway",
+    title: "Fiyortların Zirvesine: Flåm Demiryolu ile Norveç Masalı",
+    routeName: "Flåmsbana",
+    country: "Norveç Fiyortları",
+    category: "Dağ Manzarası",
+    tags: ["Dağ Manzarası", "Fiyort"],
+    heroImage: "content/routes/flam-railway/images/ai-ref-1794942939.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Aurlandsfjord kıyısından Myrdal zirvesine 866 metre dimdik tırmanan, Kjosfossen şelalesinin kükrediği ve İskandinav mitolojisindeki Huldra efsanesinin yankılandığı mühendislik mucizesi.",
+    distance: "20.2 km",
+    duration: "Yaklaşık 1 Saat",
+    locomotive: "El 17 Özel Çift Frenli Dağ Lokomotifi",
+    markdownPath: "content/routes/flam-railway/index.md",
+    content: flamMarkdownContent,
+    createdAt: 1794918431,
+    coordinates: [
+      { name: "Flåm Limanı", lat: 60.8631, lng: 7.1136, desc: "Aurlandsfjord kıyısında başlangıç" },
+      { name: "Kjosfossen Şelalesi", lat: 60.7461, lng: 7.1336, desc: "Kükreyen şelale ve Huldra efsanesi" },
+      { name: "Myrdal Zirvesi", lat: 60.7351, lng: 7.1226, desc: "866 metre zirve istasyonu" }
+    ]
+  },
+  {
+    id: "orient-express",
+    title: "Efsanelerin ve Casusların Rotası: Doğu Ekspresi ile Paris'ten İstanbul'a",
+    routeName: "Venice Simplon-Orient-Express",
+    country: "Fransa - İsviçre - İtalya - Avusturya - Macaristan - Romanya - Bulgaristan - Türkiye",
+    category: "Tarihi Hat",
+    tags: ["Tarihi Hat", "Lüks & Gece Treni"],
+    heroImage: "content/routes/orient-express/images/orient-express-carriage.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80",
+    excerpt: "Paris'ten Sirkeci Garı'na uzanan, Agatha Christie'nin cinayet romanlarına ve Soğuk Savaş gizemlerine beşiklik etmiş demir yolu efsanesi.",
+    distance: "3,100 km",
+    duration: "5 Gün / 4 Gece",
+    locomotive: "1920'ler CIWL Art Deco Tarihi Lüks Vagonları",
+    markdownPath: "content/routes/orient-express/index.md",
+    content: orientMarkdownContent,
+    createdAt: 1794913000,
+    coordinates: [
+      { name: "Paris Gare de l'Est", lat: 48.8768, lng: 2.3592, desc: "Şampanya ve veda valsı" },
+      { name: "Venedik Santa Lucia", lat: 45.4411, lng: 12.3211, desc: "Lagün kıyısında romantik durak" },
+      { name: "Simplon Tüneli", lat: 46.3211, lng: 8.0125, desc: "19.8 km Alpleri delen tünel" },
+      { name: "İstanbul Sirkeci Garı", lat: 41.0150, lng: 28.9778, desc: "Şarkın kapısı, Boğaz'a varış" }
     ]
   },
   {
     id: "bernina-express",
-    title: "Buzullardan Palmiyelere: Bernina Express",
+    title: "Buzullardan Palmiyelere: Bernina Express ile Alplerin Kalbine Yolculuk",
     routeName: "Bernina Express",
     country: "İsviçre & İtalya",
     category: "Dağ Manzarası",
@@ -768,10 +928,11 @@ let routesData = [
     fallbackHero: "https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=800&q=80",
     excerpt: "Chur'dan Tirano'ya 55 tünel ve 196 köprü aşarak 2253 metre rakımlı Ospizio Bernina zirvesine tırmanan UNESCO tescilli Alp rüyası.",
     distance: "144 km",
-    duration: "4s 15dk",
-    locomotive: "Allegra Panoramik Elektrikli Tren",
+    duration: "4 saat 15 dakika",
+    locomotive: "Allegra Panoramik Elektrikli Tren (ABe 8/12)",
     markdownPath: "content/routes/bernina-express/index.md",
     content: berninaMarkdownContent,
+    createdAt: 1794912999,
     coordinates: [
       { name: "Chur", lat: 46.8508, lng: 9.5320, desc: "İsviçre'nin en eski kenti" },
       { name: "Landwasser Viyadüğü", lat: 46.6806, lng: 9.7042, desc: "65m yüksekliğinde kireçtaşı viyadük" },
@@ -781,155 +942,27 @@ let routesData = [
     ]
   },
   {
-    id: "orient-express",
-    title: "Efsanelerin ve Casusların Rotası: Doğu Ekspresi",
-    routeName: "Venice Simplon-Orient-Express",
-    country: "Fransa - İtalya - Türkiye",
-    category: "Tarihi Hat",
-    tags: ["Tarihi Hat", "Lüks & Gece Treni"],
-    heroImage: "content/routes/orient-express/images/orient-express-carriage.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Paris'ten Sirkeci Garı'na uzanan, Agatha Christie'nin cinayet romanlarına ve Soğuk Savaş gizemlerine beşiklik etmiş demir yolu efsanesi.",
-    distance: "3,100 km",
-    duration: "5 gün",
-    locomotive: "1920'ler CIWL Art Deco Nostalji Vagonları",
-    markdownPath: "content/routes/orient-express/index.md",
-    content: orientMarkdownContent,
+    id: "jacobite-steam-train",
+    title: "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
+    routeName: "The Jacobite Steam Train",
+    country: "İskoçya, Birleşik Krallık",
+    category: "Buharlı Tren",
+    tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"],
+    heroImage: "content/routes/jacobite-steam-train/images/carriage-interior.jpg",
+    fallbackHero: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=800&q=80",
+    excerpt: "21 kemerli devasa Glenfinnan Viyadüğü'nden süzülen duman, Loch Shiel'in puslu suları ve 1745 Jakobit İsyanı'nın izinde nostaljik bir Highland serüveni.",
+    distance: "67 km",
+    duration: "2 saat 15 dakika (tek yön)",
+    locomotive: "LMS Stanier Class 5 (Black Five) / LNER Peppercorn K1",
+    markdownPath: "content/routes/jacobite-steam-train/index.md",
+    content: jacobiteMarkdownContent,
+    createdAt: 1794856125,
     coordinates: [
-      { name: "Paris Gare de l'Est", lat: 48.8768, lng: 2.3592, desc: "Şampanya ve veda valsı" },
-      { name: "Venedik Santa Lucia", lat: 45.4411, lng: 12.3211, desc: "Lagün kıyısında romantik durak" },
-      { name: "Simplon Tüneli", lat: 46.3211, lng: 8.0125, desc: "19.8 km Alpleri delen tünel" },
-      { name: "İstanbul Sirkeci Garı", lat: 41.0150, lng: 28.9778, desc: "Şarkın kapısı, Boğaz'a varış" }
-    ]
-  },
-  {
-    id: "flam-railway",
-    title: "Fiyortların Zirvesine: Flåm Demiryolu (Norveç)",
-    routeName: "Flåmsbana",
-    country: "Norveç Fiyortları",
-    category: "Dağ Manzarası",
-    tags: ["Dağ Manzarası", "Fiyort"],
-    heroImage: "content/routes/flam-railway/images/flam-fjord-train.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Aurlandsfjord kıyısından Myrdal zirvesine 866 metre dimdik tırmanan, Kjosfossen şelalesinin kükrediği ve İskandinav mitolojisindeki Huldra efsanesinin yankılandığı mühendislik mucizesi.",
-    distance: "20.2 km",
-    duration: "1 saat",
-    locomotive: "El 17 Özel Çift Frenli Dağ Lokomotifi",
-    markdownPath: "content/routes/flam-railway/index.md",
-    content: flamMarkdownContent,
-    coordinates: [
-      { name: "Flåm Limanı", lat: 60.8631, lng: 7.1136, desc: "Aurlandsfjord kıyısında başlangıç" },
-      { name: "Kjosfossen Şelalesi", lat: 60.7461, lng: 7.1336, desc: "Kükreyen şelale ve Huldra efsanesi" },
-      { name: "Myrdal Zirvesi", lat: 60.7351, lng: 7.1226, desc: "866 metre zirve istasyonu" }
-    ]
-  },
-  {
-    id: "tren-a-las-nubes",
-    title: "Bulutların Treni: Tren a las Nubes (Arjantin)",
-    routeName: "Tren a las Nubes",
-    country: "And Dağları, Arjantin",
-    category: "Dağ Manzarası",
-    tags: ["Dağ Manzarası", "Tarihi Hat"],
-    heroImage: "content/routes/tren-a-las-nubes/images/polvorilla-bridge.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Salta'dan 4,220 metre irtifaya tırmanarak gökyüzünde süzülen, devasa La Polvorilla çelik viyadüğü ve antik İnka topraklarının izindeki baş döndürücü hat.",
-    distance: "217 km",
-    duration: "8 saat",
-    locomotive: "EMD GT22CU Yüksek İrtifa Dizel Lokomotifi",
-    markdownPath: "content/routes/tren-a-las-nubes/index.md",
-    content: trenNubesMarkdownContent,
-    coordinates: [
-      { name: "Salta İstasyonu", lat: -24.7859, lng: -65.4117, desc: "1187m rakımlı tarihi başlangıç" },
-      { name: "San Antonio de los Cobres", lat: -24.2255, lng: -66.3186, desc: "3775m yüksek And kasabası" },
-      { name: "La Polvorilla Viyadüğü", lat: -24.2044, lng: -66.4147, desc: "4220m rakımda bulutların üstündeki viyadük" }
-    ]
-  },
-  {
-    id: "kandy-ella",
-    title: "Zümrüt Tepeler ve 9 Kemerli Köprü: Kandy - Ella",
-    routeName: "Sri Lanka Highland Line",
-    country: "Seylan Tepeleri, Sri Lanka",
-    category: "Tarihi Hat",
-    tags: ["Tarihi Hat", "Dağ Manzarası"],
-    heroImage: "content/routes/kandy-ella/images/blue-train-tea-fields.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Pencerelerinden sarkan gezginlerin Seylan çay toplayıcılarını selamladığı, sisli Demodara 9 Kemerli Köprüsü'nden geçen masalsı mavi tren serüveni.",
-    distance: "140 km",
-    duration: "6 saat",
-    locomotive: "Class S12 Mavi Dizel Lokomotif",
-    markdownPath: "content/routes/kandy-ella/index.md",
-    content: kandyEllaMarkdownContent,
-    coordinates: [
-      { name: "Kandy Garı", lat: 7.2906, lng: 80.6337, desc: "Tarihi krallık başkenti" },
-      { name: "Nuwara Eliya (Nanu Oya)", lat: 6.9497, lng: 80.7891, desc: "Küçük İngiltere ve çay fabrikaları" },
-      { name: "Nine Arches Bridge", lat: 6.8770, lng: 81.0608, desc: "Ormanın kalbindeki 9 kemerli taş viyadük" },
-      { name: "Ella", lat: 6.8667, lng: 81.0466, desc: "Ella Kayası ve sisli varış" }
-    ]
-  },
-  {
-    id: "sunrise-izumo",
-    title: "Gece Güneşi: Sunrise Express (Japonya)",
-    routeName: "Sunrise Izumo & Seto",
-    country: "Honshu & Shikoku, Japonya",
-    category: "Lüks & Gece Treni",
-    tags: ["Lüks & Gece Treni", "Tarihi Hat"],
-    heroImage: "content/routes/sunrise-izumo/images/tokyo-night-departure.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Tokyo'nun neon ışıklarından gece yarısı hareket edip Seto İç Denizi'ne uzanan, geleneksel 'Nobi Nobi' tatami halılı yatakları ve ahşap kabinleriyle ünlü Japon gece treni.",
-    distance: "953 km",
-    duration: "12 saat",
-    locomotive: "285 Series EMU Sunrise Express",
-    markdownPath: "content/routes/sunrise-izumo/index.md",
-    content: sunriseMarkdownContent,
-    coordinates: [
-      { name: "Tokyo İstasyonu", lat: 35.6812, lng: 139.7671, desc: "Gece yarısı neon ışıklı kalkış" },
-      { name: "Fuji Dağı Geçişi", lat: 35.1610, lng: 138.6766, desc: "Sabahın ilk ışıklarında Fuji silueti" },
-      { name: "Okayama Garı", lat: 34.6653, lng: 133.9180, desc: "Trene ikiye ayrılma noktası" },
-      { name: "Izumoshi / Takamatsu", lat: 35.3606, lng: 132.7554, desc: "Seto Denizi ve tarihi Şinto tapınağı" }
-    ]
-  },
-  {
-    id: "rovos-rail",
-    title: "Afrika'nın Gururu: Rovos Rail Safari Ekspresi",
-    routeName: "The Pride of Africa",
-    country: "Güney Afrika",
-    category: "Lüks & Gece Treni",
-    tags: ["Lüks & Gece Treni", "Tarihi Hat"],
-    heroImage: "content/routes/rovos-rail/images/rovos-safari-train.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Pretoria'dan Cape Town'a uzanan, arkasında açık hava gözlem balkonu olan 1920'ler Edward tarzı dünyanın en lüks ahşap safari treni.",
-    distance: "1,600 km",
-    duration: "3 gün",
-    locomotive: "Klasik Buharlı / Dizel Safari Lokomotifi",
-    markdownPath: "content/routes/rovos-rail/index.md",
-    content: rovosMarkdownContent,
-    coordinates: [
-      { name: "Pretoria Capital Park", lat: -25.7583, lng: 28.1894, desc: "Özel sömürge tarzı tren garı" },
-      { name: "Kimberley Büyük Çukur", lat: -28.7419, lng: 24.7719, desc: "Tarihi elmas madeni şehri" },
-      { name: "Matjiesfontein (Karoo)", lat: -33.2306, lng: 20.5817, desc: "Viktorya dönemi vaha kasabası" },
-      { name: "Cape Town Garı", lat: -33.9249, lng: 18.4241, desc: "Masa Dağı gölgesinde varış" }
-    ]
-  },
-  {
-    id: "rocky-mountaineer",
-    title: "Vahşi Batının Zirvesi: Rocky Mountaineer (Kanada)",
-    routeName: "First Passage to the West",
-    country: "Kanada Kayalık Dağları",
-    category: "Dağ Manzarası",
-    tags: ["Dağ Manzarası", "Lüks & Gece Treni"],
-    heroImage: "content/routes/rocky-mountaineer/images/rocky-mountains.jpg",
-    fallbackHero: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-    excerpt: "Vancouver'dan Banff'a sadece gündüzleri çalışan, çift katlı cam kubbeli 'GoldLeaf' vagonlarıyla bozayıların ve buzulların arasından geçen görsel şölen.",
-    distance: "900 km",
-    duration: "2 gün",
-    locomotive: "GP40-2W Dizel Lokomotif & GoldLeaf Dome",
-    markdownPath: "content/routes/rocky-mountaineer/index.md",
-    content: rockyMarkdownContent,
-    coordinates: [
-      { name: "Vancouver Garı", lat: 49.2827, lng: -123.1207, desc: "Pasifik Okyanusu kıyısından ayrılış" },
-      { name: "Kamloops", lat: 50.6745, lng: -120.3273, desc: "Fraser Nehri kıyısında gece konaklaması" },
-      { name: "Continental Divide", lat: 51.4500, lng: -116.2800, desc: "Kıta bölünmesi ve Spiral Tüneller" },
-      { name: "Banff Milli Parkı", lat: 51.1784, lng: -115.5708, desc: "Buzul gölleri ve heybetli zirveler" }
+      { name: "Fort William", lat: 56.8198, lng: -5.1052, desc: "Başlangıç Garı, Ben Nevis eteği" },
+      { name: "Glenfinnan Viyadüğü", lat: 56.8763, lng: -5.4317, desc: "21 kemerli ikonik beton viyadük & Loch Shiel" },
+      { name: "Arisaig", lat: 56.9112, lng: -5.8458, desc: "Britanya'nın en batı demiryolu istasyonu" },
+      { name: "Morar", lat: 56.9715, lng: -5.8234, desc: "Derin göl & Gümüş Kumsallar" },
+      { name: "Mallaig", lat: 57.0065, lng: -5.8286, desc: "Son Durak: Atlantik balıkçı limanı & Skye feribotu" }
     ]
   }
 ];
@@ -940,6 +973,7 @@ let mapInstance = null;
 document.addEventListener("DOMContentLoaded", async () => {
   setupRouteSearchDropdown();
   await loadDynamicCustomRoutes();
+  renderHeroRoute(routesData[0]);
   renderRouteCards(routesData);
   initMap();
   setupAdminVisibility();
@@ -948,6 +982,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     handleHashNavigation();
   }
 });
+
+// Update Hero section dynamically with the most recently added route (routesData[0])
+function renderHeroRoute(route) {
+  if (!route) return;
+  const badgeEl = document.getElementById("hero-badge");
+  const titleEl = document.getElementById("hero-title");
+  const descEl = document.getElementById("hero-desc");
+  const metaEl = document.getElementById("hero-meta");
+  const ctaBtn = document.getElementById("hero-cta-btn");
+
+  if (badgeEl) badgeEl.innerText = "Son Eklenen Rota";
+  if (titleEl) titleEl.innerText = route.title || "LocoMotion";
+  if (descEl) descEl.innerText = route.excerpt || "";
+
+  if (metaEl) {
+    const spans = [];
+    if (route.country) spans.push(`<span>📍 ${route.country}</span>`);
+    if (route.duration && route.duration !== "Özel Rota") spans.push(`<span>⏱️ ${route.duration}</span>`);
+    if (route.distance && route.distance !== "Demiryolu Hattı" && route.distance !== "Belirleniyor") {
+      spans.push(`<span>🛤️ ${route.distance}</span>`);
+    }
+    if (route.locomotive) spans.push(`<span>🚂 ${route.locomotive}</span>`);
+    metaEl.innerHTML = spans.join("\n        ");
+  }
+
+  if (ctaBtn) {
+    ctaBtn.onclick = () => openRouteArticle(route.id);
+  }
+}
 
 // Load any custom/new routes from static routes.json manifest (GitHub Pages + Local), backend API (Local), and localStorage
 async function loadDynamicCustomRoutes() {
@@ -961,7 +1024,6 @@ async function loadDynamicCustomRoutes() {
       if (!dr || !dr.id) return;
       const meta = dr.metadata || {};
       const existing = routesData.find(r => r.id === dr.id);
-      const mdImages = dr.markdownImages || [];
       const fallbackImg = (dr.images && dr.images.length)
         ? `content/routes/${dr.id}/images/${dr.images[0]}`
         : FALLBACK_HERO;
@@ -978,20 +1040,27 @@ async function loadDynamicCustomRoutes() {
           heroImage: resolvedHero,
           fallbackHero: FALLBACK_HERO,
           excerpt: dr.excerpt || `${dr.country || meta.country || ''} rotasında yeni keşfedilen demiryolu hattı.`,
-          distance: dr.distance || meta.duration || "Belirleniyor",
-          duration: dr.duration || "Özel Rota",
+          distance: dr.distance || "Demiryolu Hattı",
+          duration: dr.duration || meta.duration || "Özel Rota",
           locomotive: dr.locomotive || meta.locomotive || "Lokomotif",
           markdownPath: dr.markdownPath || `content/routes/${dr.id}/index.md`,
-          content: dr.markdown || ""
+          content: dr.markdown || "",
+          createdAt: dr.createdAt || Math.floor(Date.now() / 1000),
+          updatedAt: dr.updatedAt || dr.createdAt || Math.floor(Date.now() / 1000)
         });
       } else {
         if (dr.title || meta.title) existing.title = dr.title || meta.title;
+        if (dr.routeName || meta.route_name) existing.routeName = dr.routeName || meta.route_name;
         if (dr.country || meta.country) existing.country = dr.country || meta.country;
         if (dr.locomotive || meta.locomotive) existing.locomotive = dr.locomotive || meta.locomotive;
+        if (dr.excerpt) existing.excerpt = dr.excerpt;
+        if (dr.distance && dr.distance !== "Demiryolu Hattı") existing.distance = dr.distance;
+        if (dr.duration && dr.duration !== "Özel Rota") existing.duration = dr.duration;
         if (dr.markdownPath) existing.markdownPath = dr.markdownPath;
-        if (dr.heroImage && !mdImages.includes(existing.heroImage)) {
-          existing.heroImage = dr.heroImage;
-        }
+        if (dr.markdown) existing.content = dr.markdown;
+        if (dr.createdAt != null) existing.createdAt = dr.createdAt;
+        if (dr.updatedAt != null) existing.updatedAt = dr.updatedAt;
+        if (dr.heroImage) existing.heroImage = dr.heroImage;
       }
     });
 
@@ -1055,11 +1124,15 @@ async function loadDynamicCustomRoutes() {
           duration: "Özel Rota",
           locomotive: cr.engine || "Lokomotif",
           markdownPath: `content/routes/${cr.id}/index.md`,
-          content: cr.content || ""
+          content: cr.content || "",
+          createdAt: cr.createdAt || Math.floor(Date.now() / 1000)
         });
       }
     });
   } catch (e) {}
+
+  // Sondan başa sıralamayı garanti et (en son eklenen rota en üstte)
+  routesData.sort((a, b) => ((b.createdAt || 0) - (a.createdAt || 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
 
   if (window.refreshRouteSearchDropdown) {
     window.refreshRouteSearchDropdown();

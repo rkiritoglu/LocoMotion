@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <link rel="stylesheet" href="src/style.css?v=3.2">
+  <link rel="stylesheet" href="src/style.css?v=3.5">
 </head>
 <body>
   <!-- Header / Navigation -->
@@ -41,18 +41,18 @@
   <section class="hero-section">
     <div class="hero-overlay"></div>
     <div class="hero-content container">
-      <div class="hero-badge">Öne Çıkan Rota</div>
-      <h1 class="hero-title">Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni</h1>
-      <p class="hero-desc">
-        Fort William'dan Atlantik kıyısındaki Mallaig'e uzanan 21 kemerli Glenfinnan Viyadüğü, Kelt efsaneleri ve 1745 Jakobit İsyanı'nın izinde nostaljik bir yolculuk.
+      <div class="hero-badge" id="hero-badge">Son Eklenen Rota</div>
+      <h1 class="hero-title" id="hero-title">Vahşi Amerika'nın Kalbine: California Zephyr (ABD)</h1>
+      <p class="hero-desc" id="hero-desc">
+        Chicago'dan San Francisco Körfezi'ne uzanan kıtalararası demiryolu destanı; Kayalık Dağlar, Colorado Nehri kanyonları ve karlı Sierra Nevada geçitleriyle unutulmaz bir yolculuk.
       </p>
-      <div class="hero-meta">
-        <span>📍 İskoçya, BK</span>
-        <span>⏱️ 2s 15dk</span>
-        <span>🛤️ 67 km</span>
-        <span>🚂 LMS Stanier Black Five</span>
+      <div class="hero-meta" id="hero-meta">
+        <span>📍 Kayalık Dağlar & Sierra Nevada, ABD</span>
+        <span>⏱️ 51 Saat</span>
+        <span>🛤️ 3,924 km</span>
+        <span>🚂 GE Genesis P42DC Çift Lokomotif & Superliner</span>
       </div>
-      <button class="btn btn-primary" onclick="openRouteArticle('jacobite-steam-train')">
+      <button class="btn btn-primary" id="hero-cta-btn" onclick="openRouteArticle('california-zephyr-1795090986')">
         Yolculuğa Başla <span>➔</span>
       </button>
     </div>
@@ -146,6 +146,6 @@
     </div>
   </footer>
 
-  <script src="src/app.js?v=2.3"></script>
+  <script src="src/app.js?v=2.5"></script>
 </body>
 </html>

@@ -1,13 +1,13 @@
 ---
-title: "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)"
-route_name: "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)"
-country: "Kayalik Daglar & Sierra Nevada, ABD"
+title: "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)"
+route_name: "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)"
+country: "Kayalık Dağlar & Sierra Nevada, ABD"
 duration: "3,924 km • 51 Saat"
-locomotive: "GE Genesis P42DC Cift Lokomotif & Superliner"
+locomotive: "GE Genesis P42DC Çift Lokomotif & Superliner"
 tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"]
 ---
 
-# Vahsi Amerika'nin Kalbine: California Zephyr (ABD)
+# Vahşi Amerika'nın Kalbine: California Zephyr (ABD)
 
 > "Kondüktörün düdüğü çaldığında, pencereden akıp giden sadece bozkırlar ya da karlı zirveler değil; zamanın ta kendisidir. Bu hatta her ray tıkırtısı, asırlık bir efsanenin fısıltısını taşır."
 
@@ -20,10 +20,10 @@ tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"]
 <tr><th>Parametre</th><th>Detay</th></tr>
 </thead>
 <tbody>
-<tr><td><strong>Hat Adı:</strong></td><td>Vahsi Amerika'nin Kalbine: California Zephyr (ABD)</td></tr>
-<tr><td><strong>Bölge / Coğrafya:</strong></td><td>Kayalik Daglar &amp; Sierra Nevada, ABD</td></tr>
+<tr><td><strong>Hat Adı:</strong></td><td>Vahşi Amerika'nın Kalbine: California Zephyr (ABD)</td></tr>
+<tr><td><strong>Bölge / Coğrafya:</strong></td><td>Kayalık Dağlar &amp; Sierra Nevada, ABD</td></tr>
 <tr><td><strong>Tahmini Mesafe &amp; Süre:</strong></td><td>3,924 km • 51 Saat</td></tr>
-<tr><td><strong>Lokomotif Sınıfı:</strong></td><td>GE Genesis P42DC Cift Lokomotif &amp; Superliner</td></tr>
+<tr><td><strong>Lokomotif Sınıfı:</strong></td><td>GE Genesis P42DC Çift Lokomotif &amp; Superliner</td></tr>
 <tr><td><strong>İdeal Koltuk Tercihi:</strong></td><td>Gidişte Pencere Kenarı (Viyadük ve Kanyon Manzarası)</td></tr>
 </tbody>
 </table>

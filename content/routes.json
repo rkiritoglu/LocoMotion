@@ -1,49 +1,47 @@
 {
-  "generated_at": 1795946094,
+  "generated_at": 1795949780,
   "routes": [
     {
-      "id": "jacobite-steam-train",
-      "title": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
-      "routeName": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
-      "country": "İskoçya, Birleşik Krallık",
+      "id": "california-zephyr-1795090986",
+      "title": "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+      "routeName": "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+      "country": "Kayalık Dağlar & Sierra Nevada, ABD",
       "category": "Buharlı Tren",
       "tags": [
         "Buharlı Tren",
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
-      "duration": "2 saat 15 dakika (tek yön)",
-      "locomotive": "LMS Stanier Class 5 (Black Five) / LNER Peppercorn K1",
-      "excerpt": "Lokomotifin kömür kokulu ilk nefesi peronu kapladığında, sadece İskoçya'nın batı kıyılarına doğru değil; klan savaşlarının, sürgün edilmiş prenslerin ve Viktorya dönemi demiryolu...",
+      "distance": "3,924 km",
+      "duration": "51 Saat",
+      "locomotive": "GE Genesis P42DC Çift Lokomotif & Superliner",
+      "excerpt": "Kondüktörün düdüğü çaldığında, pencereden akıp giden sadece bozkırlar ya da karlı zirveler değil; zamanın ta kendisidir. Bu hatta her ray tıkırtısı, asırlık bir efsanenin fısıltısını taşır...",
       "images": [
-        "ai-ref-1794945396.jpg",
-        "carriage-interior.jpg",
-        "glenfinnan-viaduct.jpg",
-        "mallaig-harbour.jpg"
+        "ai-ref-1795097325.jpg",
+        "ai-ref-1795097499.jpg",
+        "ai-ref-1795097643.jpg"
       ],
       "markdownImages": [
-        "content/routes/jacobite-steam-train/images/carriage-interior.jpg",
-        "content/routes/jacobite-steam-train/images/glenfinnan-viaduct.jpg",
-        "content/routes/jacobite-steam-train/images/mallaig-harbour.jpg"
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097325.jpg"
       ],
-      "heroImage": "content/routes/jacobite-steam-train/images/carriage-interior.jpg",
-      "markdownPath": "content/routes/jacobite-steam-train/index.md",
+      "heroImage": "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
+      "markdownPath": "content/routes/california-zephyr-1795090986/index.md",
       "has_content": true,
       "metadata": {
-        "title": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
-        "route_name": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
-        "country": "İskoçya, Birleşik Krallık",
-        "duration": "2 saat 15 dakika (tek yön)",
-        "locomotive": "LMS Stanier Class 5 (Black Five) / LNER Peppercorn K1",
+        "title": "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+        "route_name": "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+        "country": "Kayalık Dağlar & Sierra Nevada, ABD",
+        "duration": "3,924 km • 51 Saat",
+        "locomotive": "GE Genesis P42DC Çift Lokomotif & Superliner",
         "tags": [
           "Buharlı Tren",
           "Dağ Manzarası",
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795095775,
-      "updatedAt": 1795095775
+      "createdAt": 1795097820,
+      "updatedAt": 1795948229
     },
     {
       "id": "centovalli-express",
@@ -56,7 +54,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "52.2 km",
       "duration": "Yaklaşık 2 Saat",
       "locomotive": "ABe 4/8 Panoramik Elektrikli Tren",
       "excerpt": "Locarno'nun palmiyelerle süslü göl kıyısından hareket ettiğimizde, raylar bizi birkaç dakika içinde derin bir kestane ormanının ve kükreyen dağ nehirlerinin kollarına bıraktı. 'Centovalli'...",
@@ -86,147 +84,8 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795095191,
+      "createdAt": 1795094421,
       "updatedAt": 1795095191
-    },
-    {
-      "id": "rovos-rail",
-      "title": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
-      "routeName": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
-      "country": "Güney Afrika",
-      "category": "Buharlı Tren",
-      "tags": [
-        "Buharlı Tren",
-        "Dağ Manzarası",
-        "Tarihi Hat"
-      ],
-      "distance": "Demiryolu Hattı",
-      "duration": "3 Gün / 2 Gece",
-      "locomotive": "Klasik Buharlı (Class 19D / 25NC) & Dizel Safari Lokomotifi",
-      "excerpt": "Pretoria'nın jakaranda ağaçlarıyla kaplı peronundan hareket eden Edward dönemi maun vagonlar, gümüş şamdanlar ve vagonun en arkasındaki açık hava balkonunda Afrika rüzgarını solumak...",
-      "images": [
-        "ai-ref-1795084748.jpg",
-        "ai-ref-1795084778.jpg",
-        "ai-ref-1795090107.jpg",
-        "ai-ref-1795090413.jpg",
-        "ai-ref-1795941202.jpg",
-        "ai-ref-1795942432.jpg",
-        "ai-ref-1795942638.jpg",
-        "ai-ref-1795942885.jpg",
-        "ai-ref-1795943285.jpg",
-        "karoo-sunset.jpg",
-        "rovos-safari-train.jpg"
-      ],
-      "markdownImages": [
-        "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
-        "content/routes/rovos-rail/images/ai-ref-1795942638.jpg",
-        "content/routes/rovos-rail/images/ai-ref-1795942432.jpg",
-        "content/routes/rovos-rail/images/ai-ref-1795942885.jpg",
-        "content/routes/rovos-rail/images/ai-ref-1795943285.jpg"
-      ],
-      "heroImage": "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
-      "markdownPath": "content/routes/rovos-rail/index.md",
-      "has_content": true,
-      "metadata": {
-        "title": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
-        "route_name": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
-        "country": "Güney Afrika",
-        "duration": "3 Gün / 2 Gece",
-        "locomotive": "Klasik Buharlı (Class 19D / 25NC) & Dizel Safari Lokomotifi",
-        "tags": [
-          "Buharlı Tren",
-          "Dağ Manzarası",
-          "Tarihi Hat"
-        ]
-      },
-      "createdAt": 1795093622,
-      "updatedAt": 1795946077
-    },
-    {
-      "id": "california-zephyr-1795090986",
-      "title": "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)",
-      "routeName": "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)",
-      "country": "Kayalik Daglar & Sierra Nevada, ABD",
-      "category": "Buharlı Tren",
-      "tags": [
-        "Buharlı Tren",
-        "Dağ Manzarası",
-        "Tarihi Hat"
-      ],
-      "distance": "3,924 km",
-      "duration": "51 Saat",
-      "locomotive": "GE Genesis P42DC Cift Lokomotif & Superliner",
-      "excerpt": "Kondüktörün düdüğü çaldığında, pencereden akıp giden sadece bozkırlar ya da karlı zirveler değil; zamanın ta kendisidir. Bu hatta her ray tıkırtısı, asırlık bir efsanenin fısıltısını taşır...",
-      "images": [
-        "ai-ref-1795097325.jpg",
-        "ai-ref-1795097499.jpg",
-        "ai-ref-1795097643.jpg"
-      ],
-      "markdownImages": [
-        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
-        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097325.jpg"
-      ],
-      "heroImage": "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
-      "markdownPath": "content/routes/california-zephyr-1795090986/index.md",
-      "has_content": true,
-      "metadata": {
-        "title": "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)",
-        "route_name": "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)",
-        "country": "Kayalik Daglar & Sierra Nevada, ABD",
-        "duration": "3,924 km • 51 Saat",
-        "locomotive": "GE Genesis P42DC Cift Lokomotif & Superliner",
-        "tags": [
-          "Buharlı Tren",
-          "Dağ Manzarası",
-          "Tarihi Hat"
-        ]
-      },
-      "createdAt": 1795090986,
-      "updatedAt": 1795098773
-    },
-    {
-      "id": "sunrise-izumo",
-      "title": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
-      "routeName": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
-      "country": "Japonya (Honshu & Shikoku)",
-      "category": "Buharlı Tren",
-      "tags": [
-        "Buharlı Tren",
-        "Dağ Manzarası",
-        "Tarihi Hat"
-      ],
-      "distance": "Demiryolu Hattı",
-      "duration": "Yaklaşık 12 Saat",
-      "locomotive": "285 Series Sunrise Express Çift Katlı Elektrikli Dizi",
-      "excerpt": "Tokyo'nun gece yarısı neon parıltıları geride kalırken, ahşap kokulu 'Nobi Nobi' tatami kompartımanında uzanıp pencereden kayıp giden istasyon ışıklarını izlemek... Sabah gözlerinizi...",
-      "images": [
-        "ai-ref-1795084289.jpg",
-        "ai-ref-1795084389.jpg",
-        "fuji-morning-view.jpg",
-        "tokyo-night-departure.jpg"
-      ],
-      "markdownImages": [
-        "content/routes/sunrise-izumo/images/ai-ref-1795084289.jpg",
-        "content/routes/sunrise-izumo/images/ai-ref-1795084389.jpg",
-        "content/routes/sunrise-izumo/images/fuji-morning-view.jpg"
-      ],
-      "heroImage": "content/routes/sunrise-izumo/images/ai-ref-1795084289.jpg",
-      "markdownPath": "content/routes/sunrise-izumo/index.md",
-      "has_content": true,
-      "metadata": {
-        "title": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
-        "route_name": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
-        "country": "Japonya (Honshu & Shikoku)",
-        "duration": "Yaklaşık 12 Saat",
-        "locomotive": "285 Series Sunrise Express Çift Katlı Elektrikli Dizi",
-        "tags": [
-          "Buharlı Tren",
-          "Dağ Manzarası",
-          "Tarihi Hat"
-        ]
-      },
-      "createdAt": 1795090875,
-      "updatedAt": 1795122169
     },
     {
       "id": "rocky-mountaineer",
@@ -239,7 +98,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "900 km",
       "duration": "2 Gün (Sadece Gündüz Seyahati)",
       "locomotive": "EMD GP40-2W / SD70M Dizel Lokomotif",
       "excerpt": "Cam kubbeli çift katlı vagonun tavanından göğe uzanan karlı zirveler, köpüren buzul nehirleri ve rayların birkaç metre ötesinde nehirde somon avlayan bozayılar... Rocky Mountaineer, Kuzey...",
@@ -274,8 +133,109 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795090559,
+      "createdAt": 1794918436,
       "updatedAt": 1795090559
+    },
+    {
+      "id": "rovos-rail",
+      "title": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
+      "routeName": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
+      "country": "Güney Afrika",
+      "category": "Buharlı Tren",
+      "tags": [
+        "Buharlı Tren",
+        "Dağ Manzarası",
+        "Tarihi Hat"
+      ],
+      "distance": "1,600 km",
+      "duration": "3 Gün / 2 Gece",
+      "locomotive": "Klasik Buharlı (Class 19D / 25NC) & Dizel Safari Lokomotifi",
+      "excerpt": "Pretoria'nın jakaranda ağaçlarıyla kaplı peronundan hareket eden Edward dönemi maun vagonlar, gümüş şamdanlar ve vagonun en arkasındaki açık hava balkonunda Afrika rüzgarını solumak...",
+      "images": [
+        "ai-ref-1795084748.jpg",
+        "ai-ref-1795084778.jpg",
+        "ai-ref-1795090107.jpg",
+        "ai-ref-1795090413.jpg",
+        "ai-ref-1795941202.jpg",
+        "ai-ref-1795942432.jpg",
+        "ai-ref-1795942638.jpg",
+        "ai-ref-1795942885.jpg",
+        "ai-ref-1795943285.jpg",
+        "ai-ref-1795946619.jpg",
+        "ai-ref-1795946681.jpg",
+        "ai-ref-1795946740.jpg",
+        "ai-ref-1795946788.jpg",
+        "karoo-sunset.jpg",
+        "rovos-safari-train.jpg"
+      ],
+      "markdownImages": [
+        "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795946619.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795946681.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795946740.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795946788.jpg"
+      ],
+      "heroImage": "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
+      "markdownPath": "content/routes/rovos-rail/index.md",
+      "has_content": true,
+      "metadata": {
+        "title": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
+        "route_name": "Afrika'nın Gururu: Rovos Rail Safari Ekspresi ile Zaman Yolculuğu",
+        "country": "Güney Afrika",
+        "duration": "3 Gün / 2 Gece",
+        "locomotive": "Klasik Buharlı (Class 19D / 25NC) & Dizel Safari Lokomotifi",
+        "tags": [
+          "Buharlı Tren",
+          "Dağ Manzarası",
+          "Tarihi Hat"
+        ]
+      },
+      "createdAt": 1794918435,
+      "updatedAt": 1795949770
+    },
+    {
+      "id": "sunrise-izumo",
+      "title": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
+      "routeName": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
+      "country": "Japonya (Honshu & Shikoku)",
+      "category": "Buharlı Tren",
+      "tags": [
+        "Buharlı Tren",
+        "Dağ Manzarası",
+        "Tarihi Hat"
+      ],
+      "distance": "953 km",
+      "duration": "Yaklaşık 12 Saat",
+      "locomotive": "285 Series Sunrise Express Çift Katlı Elektrikli Dizi",
+      "excerpt": "Tokyo'nun gece yarısı neon parıltıları geride kalırken, ahşap kokulu 'Nobi Nobi' tatami kompartımanında uzanıp pencereden kayıp giden istasyon ışıklarını izlemek... Sabah gözlerinizi...",
+      "images": [
+        "ai-ref-1795084289.jpg",
+        "ai-ref-1795084389.jpg",
+        "fuji-morning-view.jpg",
+        "tokyo-night-departure.jpg"
+      ],
+      "markdownImages": [
+        "content/routes/sunrise-izumo/images/ai-ref-1795084289.jpg",
+        "content/routes/sunrise-izumo/images/ai-ref-1795084389.jpg",
+        "content/routes/sunrise-izumo/images/fuji-morning-view.jpg"
+      ],
+      "heroImage": "content/routes/sunrise-izumo/images/ai-ref-1795084289.jpg",
+      "markdownPath": "content/routes/sunrise-izumo/index.md",
+      "has_content": true,
+      "metadata": {
+        "title": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
+        "route_name": "Gece Güneşi: Sunrise Express ile Tokyo'dan Seto İç Denizi'ne",
+        "country": "Japonya (Honshu & Shikoku)",
+        "duration": "Yaklaşık 12 Saat",
+        "locomotive": "285 Series Sunrise Express Çift Katlı Elektrikli Dizi",
+        "tags": [
+          "Buharlı Tren",
+          "Dağ Manzarası",
+          "Tarihi Hat"
+        ]
+      },
+      "createdAt": 1794918434,
+      "updatedAt": 1795122169
     },
     {
       "id": "kandy-ella",
@@ -288,7 +248,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "140 km",
       "duration": "6 - 7 Saat",
       "locomotive": "Class S12 Mavi Dizel Lokomotif",
       "excerpt": "Pencereleri ve kapıları ardına kadar açık mavi bir tren, Seylan çayı plantasyonlarının kokusu ve vadilerden süzülen muson sisi... Kandy'den Ella'ya uzanan bu hat, tren yolculuğunun saf...",
@@ -319,7 +279,7 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795084087,
+      "createdAt": 1794918433,
       "updatedAt": 1795084087
     },
     {
@@ -333,7 +293,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "217 km",
       "duration": "Yaklaşık 8 Saat",
       "locomotive": "General Motors GT22CU Yüksek İrtifa Dizel Lokomotifi",
       "excerpt": "Salta Vadisi'nden yükselen tren, kaktüs tarlalarını ve derin kanyonları geride bırakıp 4,220 metreye tırmandığında altınızda raylar değil; sadece bulut denizi kalır. Tren a las Nubes...",
@@ -365,7 +325,7 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795082899,
+      "createdAt": 1794918432,
       "updatedAt": 1795525180
     },
     {
@@ -379,7 +339,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "20.2 km",
       "duration": "Yaklaşık 1 Saat",
       "locomotive": "El 17 Özel Çift Frenli Dağ Lokomotifi",
       "excerpt": "Aynamsı sularıyla Aurlandsfjord'un kıyısından hareket ettiğimizde, tren sanki fiyordun derinliklerinden gökyüzüne doğru bir ipe asılmış gibi tırmanmaya başladı. 20 kilometrede 866 metre...",
@@ -410,7 +370,7 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795080801,
+      "createdAt": 1794918431,
       "updatedAt": 1795080801
     },
     {
@@ -424,7 +384,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "3,100 km",
       "duration": "5 Gün / 4 Gece",
       "locomotive": "1920'ler CIWL Art Deco Tarihi Lüks Vagonları",
       "excerpt": "Kondüktörün frakındaki pirinç düğmeler, kristal kadehlerde çınlayan Fransız şampanyası ve Paris'in sonbahar sisinden Boğaz'ın tuzlu sularına uzanan 3100 kilometrelik bir efsane... Orient...",
@@ -453,7 +413,7 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1795080651,
+      "createdAt": 1794913000,
       "updatedAt": 1795080651
     },
     {
@@ -467,7 +427,7 @@
         "Dağ Manzarası",
         "Tarihi Hat"
       ],
-      "distance": "Demiryolu Hattı",
+      "distance": "144 km",
       "duration": "4 saat 15 dakika",
       "locomotive": "Allegra Panoramik Elektrikli Tren (ABe 8/12)",
       "excerpt": "Sabah Chur'un serin vadisinde başladığınız yolculukta, önce 2253 metredeki buzulların fırtınasını buğulu camdan izler; birkaç saat sonra İtalya'nın Tirano kasabasında palmiyelerin altında...",
@@ -494,8 +454,52 @@
           "Tarihi Hat"
         ]
       },
-      "createdAt": 1794944918,
+      "createdAt": 1794912999,
       "updatedAt": 1794944918
+    },
+    {
+      "id": "jacobite-steam-train",
+      "title": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
+      "routeName": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
+      "country": "İskoçya, Birleşik Krallık",
+      "category": "Buharlı Tren",
+      "tags": [
+        "Buharlı Tren",
+        "Dağ Manzarası",
+        "Tarihi Hat"
+      ],
+      "distance": "67 km",
+      "duration": "2 saat 15 dakika (tek yön)",
+      "locomotive": "LMS Stanier Class 5 (Black Five) / LNER Peppercorn K1",
+      "excerpt": "Lokomotifin kömür kokulu ilk nefesi peronu kapladığında, sadece İskoçya'nın batı kıyılarına doğru değil; klan savaşlarının, sürgün edilmiş prenslerin ve Viktorya dönemi demiryolu...",
+      "images": [
+        "ai-ref-1794945396.jpg",
+        "carriage-interior.jpg",
+        "glenfinnan-viaduct.jpg",
+        "mallaig-harbour.jpg"
+      ],
+      "markdownImages": [
+        "content/routes/jacobite-steam-train/images/carriage-interior.jpg",
+        "content/routes/jacobite-steam-train/images/glenfinnan-viaduct.jpg",
+        "content/routes/jacobite-steam-train/images/mallaig-harbour.jpg"
+      ],
+      "heroImage": "content/routes/jacobite-steam-train/images/carriage-interior.jpg",
+      "markdownPath": "content/routes/jacobite-steam-train/index.md",
+      "has_content": true,
+      "metadata": {
+        "title": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
+        "route_name": "Kuzeyin Dumanı: İskoç Dağlarında Jacobite Buharlı Treni ile Zamanda Yolculuk",
+        "country": "İskoçya, Birleşik Krallık",
+        "duration": "2 saat 15 dakika (tek yön)",
+        "locomotive": "LMS Stanier Class 5 (Black Five) / LNER Peppercorn K1",
+        "tags": [
+          "Buharlı Tren",
+          "Dağ Manzarası",
+          "Tarihi Hat"
+        ]
+      },
+      "createdAt": 1794856125,
+      "updatedAt": 1795095775
     }
   ]
 }

@@ -38,6 +38,20 @@ SUGGESTIONS_FILE = CONTENT_DIR / "suggestions.json"
 ROUTES_MANIFEST_FILE = CONTENT_DIR / "routes.json"
 PORT = 8080
 
+INITIAL_ROUTE_CREATED_AT = {
+    "jacobite-steam-train": 1794856125,
+    "bernina-express": 1794912999,
+    "orient-express": 1794913000,
+    "flam-railway": 1794918431,
+    "tren-a-las-nubes": 1794918432,
+    "kandy-ella": 1794918433,
+    "sunrise-izumo": 1794918434,
+    "rovos-rail": 1794918435,
+    "rocky-mountaineer": 1794918436,
+    "centovalli-express": 1795094421,
+    "california-zephyr-1795090986": 1795097820,
+}
+
 def read_json_file(file_path, default_val=None):
     if not file_path.exists():
         return default_val if default_val is not None else {}
@@ -114,6 +128,49 @@ def split_distance_duration(raw_duration, raw_distance=""):
     return (raw_distance or "Demiryolu Hattı", raw_duration or "Özel Rota")
 
 
+def extract_passport_distance_duration(body, meta):
+    distance, duration = split_distance_duration(meta.get("duration", ""), meta.get("distance", ""))
+    need_dist = not distance or distance == "Demiryolu Hattı"
+    need_dur = not duration or duration == "Özel Rota"
+    if not need_dist and not need_dur:
+        return distance, duration
+
+    table_rows = []
+    for tr_match in re.finditer(r"<tr[^>]*>([\s\S]*?)</tr>", body, flags=re.IGNORECASE):
+        cells = re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", tr_match.group(1), flags=re.IGNORECASE)
+        if len(cells) >= 2:
+            k = re.sub(r"<[^>]+>", "", cells[0]).strip().lower()
+            v = re.sub(r"<[^>]+>", "", cells[1]).strip()
+            table_rows.append((k, v))
+
+    if not table_rows:
+        for line in body.splitlines():
+            s = line.strip()
+            if s.startswith("|") and s.endswith("|"):
+                parts = [re.sub(r"[*_`]+", "", p).strip() for p in s.strip("|").split("|")]
+                if len(parts) >= 2 and not set(parts[0]).issubset({"-", ":"}):
+                    table_rows.append((parts[0].lower(), parts[1]))
+
+    for k, v in table_rows:
+        if need_dist and "mesafe" in k:
+            m_km = re.search(r"(\d[\d.,]*\s*km)\b", v, flags=re.IGNORECASE)
+            if m_km:
+                distance = re.sub(r"\s+", " ", m_km.group(1)).strip()
+                need_dist = False
+            else:
+                m_mil = re.search(r"(\d[\d.,]*\s*mil)\b", v, flags=re.IGNORECASE)
+                if m_mil:
+                    distance = re.sub(r"\s+", " ", m_mil.group(1)).strip()
+                    need_dist = False
+        if need_dur and "süre" in k:
+            clean_dur = re.sub(r"\s*\([^)]*\)", "", v).strip()
+            if clean_dur:
+                duration = clean_dur
+                need_dur = False
+
+    return distance, duration
+
+
 def build_routes_catalog(include_markdown=False):
     existing_manifest = read_json_file(ROUTES_MANIFEST_FILE, {})
     existing_created = {
@@ -149,11 +206,12 @@ def build_routes_catalog(include_markdown=False):
         )
 
         updated_at = int(index_file.stat().st_mtime)
-        if entry.name in existing_created:
+        if entry.name in INITIAL_ROUTE_CREATED_AT:
+            created_at = int(INITIAL_ROUTE_CREATED_AT[entry.name])
+        elif entry.name in existing_created:
             created_at = int(existing_created[entry.name])
         else:
-            ts_match = re.search(r"-(\d{9,11})$", entry.name)
-            created_at = int(ts_match.group(1)) if ts_match else updated_at
+            created_at = updated_at
 
         raw_tags = meta.get("tags", [])
         if isinstance(raw_tags, str):
@@ -164,7 +222,7 @@ def build_routes_catalog(include_markdown=False):
             tags = ["Demiryolu Rotası"]
 
         category = tags[0]
-        distance, duration = split_distance_duration(meta.get("duration", ""), meta.get("distance", ""))
+        distance, duration = extract_passport_distance_duration(body, meta)
 
         route_data = {
             "id": entry.name,
@@ -420,53 +478,53 @@ class LocoMotionHandler(http.server.SimpleHTTPRequestHandler):
                 pool = [
                     {
                         "id": f"glacier-express-{int(time.time())}",
-                        "title": "Alplerin En Yavas Hizli Treni: Glacier Express (Isvicre)",
-                        "region": "Isvicre Alpleri",
-                        "tag": "Buzul & Viyaduk",
-                        "desc": "Zermatt'tan St. Moritz'e uzanan 8 saatlik panoramik masal; 291 kopru, 91 tunel ve 2033 metre rakimli Oberalp Gecidi'ni asan cam tavanli Isvicre muhendislik zaferi.",
+                        "title": "Alplerin En Yavaş Hızlı Treni: Glacier Express (İsviçre)",
+                        "region": "İsviçre Alpleri",
+                        "tag": "Buzul & Viyadük",
+                        "desc": "Zermatt'tan St. Moritz'e uzanan 8 saatlik panoramik masal; 291 köprü, 91 tünel ve 2033 metre rakımlı Oberalp Geçidi'ni aşan cam tavanlı İsviçre mühendislik zaferi.",
                         "distTime": "291 km • 8 Saat",
                         "engine": "Ge 4/4 III Panoramik Elektrikli Tren",
-                        "notes": "Oberalp Gecidi zirve golu, Rhine Kanyonu ve Landwasser Viyadugu."
+                        "notes": "Oberalp Geçidi zirve gölü, Rhine Kanyonu ve Landwasser Viyadüğü."
                     },
                     {
                         "id": f"hiram-bingham-{int(time.time())}",
-                        "title": "Inka Gizemine Yolculuk: Belmond Hiram Bingham (Peru)",
-                        "region": "Kutsal Vadi & And Daglari, Peru",
+                        "title": "İnka Gizemine Yolculuk: Belmond Hiram Bingham (Peru)",
+                        "region": "Kutsal Vadi & And Dağları, Peru",
                         "tag": "Antik Medeniyet",
-                        "desc": "Cusco'dan Urubamba Nehri vadisi boyunca kayip Inka kenti Machu Picchu'ya uzanan, 1920'lerin Pullman zarafeti ve canli Peru muzigi esliginde bas dondurucu tren seruveni.",
+                        "desc": "Cusco'dan Urubamba Nehri vadisi boyunca kayıp İnka kenti Machu Picchu'ya uzanan, 1920'lerin Pullman zarafeti ve canlı Peru müziği eşliğinde baş döndürücü tren serüveni.",
                         "distTime": "92 km • 3.5 Saat",
-                        "engine": "Ozel Pullman Klasik And Lokomotifi",
-                        "notes": "Urubamba Kanyonu, Aguas Calientes son duragi, sisli bulut ormanlari ve terasli Inka kalintilari."
+                        "engine": "Özel Pullman Klasik And Lokomotifi",
+                        "notes": "Urubamba Kanyonu, Aguas Calientes son durağı, sisli bulut ormanları ve teraslı İnka kalıntıları."
                     },
                     {
                         "id": f"darjeeling-himalayan-{int(time.time())}",
-                        "title": "Himalayalar'in Buharli Oyuncagi: Darjeeling Himalayan Railway",
-                        "region": "Bati Bengal & Himalayalar, Hindistan",
-                        "tag": "UNESCO Buharli Oyuncak",
-                        "desc": "1881'den bu yana 2 fitlik dar hatta tuten D-Class buharli lokomotifler; Kanchenjunga zirveleri ve sisli cay bahceleri arasinda spiral zikzaklarla 2200 metreye tirmaniyor.",
+                        "title": "Himalayalar'ın Buharlı Oyuncağı: Darjeeling Himalayan Railway",
+                        "region": "Batı Bengal & Himalayalar, Hindistan",
+                        "tag": "UNESCO Buharlı Oyuncak",
+                        "desc": "1881'den bu yana 2 fitlik dar hatta tüten D-Class buharlı lokomotifler; Kanchenjunga zirveleri ve sisli çay bahçeleri arasında spiral zikzaklarla 2200 metreye tırmanıyor.",
                         "distTime": "88 km • 7 Saat",
-                        "engine": "Tarihi D-Class 0-4-0ST Buharli Lokomotif",
-                        "notes": "Batasia Loop 360 derece donus noktasi, Ghum Istasyonu ve el yapimi cay plantasyonlari."
+                        "engine": "Tarihi D-Class 0-4-0ST Buharlı Lokomotif",
+                        "notes": "Batasia Loop 360 derece dönüş noktası, Ghum İstasyonu ve el yapımı çay plantasyonları."
                     },
                     {
                         "id": f"california-zephyr-{int(time.time())}",
-                        "title": "Vahsi Amerika'nin Kalbine: California Zephyr (ABD)",
-                        "region": "Kayalik Daglar & Sierra Nevada, ABD",
-                        "tag": "Kanyon & Vahsi Bati",
-                        "desc": "Chicago'dan San Francisco Korfezi'ne uzanan kitalararasi demiryolu destani; Colorado Nehri kanyonlari, Moffat Tuneli ve karla kapli Donner Gecidi manzaralari.",
+                        "title": "Vahşi Amerika'nın Kalbine: California Zephyr (ABD)",
+                        "region": "Kayalık Dağlar & Sierra Nevada, ABD",
+                        "tag": "Kanyon & Vahşi Batı",
+                        "desc": "Chicago'dan San Francisco Körfezi'ne uzanan kıtalararası demiryolu destanı; Colorado Nehri kanyonları, Moffat Tüneli ve karla kaplı Donner Geçidi manzaraları.",
                         "distTime": "3,924 km • 51 Saat",
-                        "engine": "GE Genesis P42DC Cift Lokomotif & Superliner",
-                        "notes": "Ruby Kanyonu kizil kayaliklari, Sierra Nevada karli zirveleri ve cift katli Sightseer Lounge cam kubbeli vagon."
+                        "engine": "GE Genesis P42DC Çift Lokomotif & Superliner",
+                        "notes": "Ruby Kanyonu kızıl kayalıkları, Sierra Nevada karlı zirveleri ve çift katlı Sightseer Lounge cam kubbeli vagon."
                     },
                     {
                         "id": f"transkantara-indian-pacific-{int(time.time())}",
-                        "title": "Kizil Colun Sonsuzlugu: Indian Pacific (Avustralya)",
-                        "region": "Nullarbor Ovasi, Avustralya",
-                        "tag": "Col & Dunyanin En Uzun Duz Rayi",
-                        "desc": "Hint Okyanusu'ndan Buyuk Okyanus'a tum kitayi boydan boya gecen; Nullarbor Colu'nde 478 kilometre boyunca hic viraj yapmayan dunyanin en uzun kesintisiz duz ray hatti.",
-                        "distTime": "4,352 km • 4 Gun",
-                        "engine": "NR Class Dizel-Elektrik Agir Yuk & Yolcu",
-                        "notes": "Cook hayalet maden kasabasi molasi, Nullarbor yildizli col geceleri ve Mavi Daglar gecidi."
+                        "title": "Kızıl Çölün Sonsuzluğu: Indian Pacific (Avustralya)",
+                        "region": "Nullarbor Ovası, Avustralya",
+                        "tag": "Çöl & Dünyanın En Uzun Düz Rayı",
+                        "desc": "Hint Okyanusu'ndan Büyük Okyanus'a tüm kıtayı boydan boya geçen; Nullarbor Çölü'nde 478 kilometre boyunca hiç viraj yapmayan dünyanın en uzun kesintisiz düz ray hattı.",
+                        "distTime": "4,352 km • 4 Gün",
+                        "engine": "NR Class Dizel-Elektrik Ağır Yük & Yolcu",
+                        "notes": "Cook hayalet maden kasabası molası, Nullarbor yıldızlı çöl geceleri ve Mavi Dağlar geçidi."
                     }
                 ]
                 random.shuffle(pool)

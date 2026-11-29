@@ -70,35 +70,32 @@ Koyu yeşil ve fildişi renkli nostaljik vagonuma geçtiğimde geniş tik ağac�
 
 Tren yola çıktıktan sonra dünyanın en büyük altın yataklarının bulunduğu tarihi Witwatersrand havzasını geride bırakıp Highveld düzlüklerine uzandı.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942638.jpg)
-*I, Bothar, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/2419425*
-
 ### 2. Kimberley ve Büyük Çukur (The Big Hole)
 
 Yolculuğun ilk büyük molası 1870'lerin elmas hücumunun kalbi Kimberley'de verildi. İnsan eliyle kazılmış dünyanın en büyük maden çukuru olan **The Big Hole** ve tarihi De Beers elmas müzesi ziyaret edildi.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942432.jpg)
-*https://www.facebook.com/100064909620993/posts/little-karoo-skiesstunning-even-with-the-moon-around-first-wfv-image-is-with-a-3/1582140203959619/*
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795946619.jpg)
 
 ### 3. Karoo Çölü'nde Sonsuz Yıldızlar
 
 Gece çöktüğünde tren Karoo Yarı-Çölü'nün kurak ve engin platolarına girdi. Akşam yemeğinden sonra trenin en arka vagonundaki açık hava balkonuna çıktığımda, zifiri karanlık gökyüzünde parıldayan Güney Haçı ve milyonlarca yıldız nefes kesiciydi.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942885.jpg)
-*By Ann Williams - Own work, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/21385910*
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795946681.jpg)
+*https://www.facebook.com/100064909620993/posts/little-karoo-skiesstunning-even-with-the-moon-around-first-wfv-image-is-with-a-3/1582140203959619/*
 
 ### 4. Matjiesfontein: Viktorya Dönemi Vaha Kasabası
 
 Sabah saatlerinde tren, 1890'da İskoç girişimci James Logan tarafından çölde kurulan Viktorya tarzı tarihi **Matjiesfontein** kasabasında durdu. Londra tarzı kırmızı telefon kulübeleri, Lord Milner Oteli ve gaz lambalarıyla aydınlatılan sokaklarda yürürken zamanda 130 yıl geriye gitmiş gibiydik.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795943285.jpg)
-*Deur Johan Pretorius - Eie werk, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/38976796*
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795946740.jpg)
+*By Ann Williams - Own work, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/21385910*
 
 ### 5. Hex River Vadisi ve Cape Town'a Görkemli Varış
 
 Son gün tren dik Hex River dağ geçitlerini aşıp Western Cape'in üzüm bağlarıyla kaplı vadilerine indi. Ufukta heybetli Masa Dağı (Table Mountain) ve Atlantik Okyanusu belirdiğinde, Afrika kıtasının güney ucundaki Cape Town Garı'na alkışlar arasında girdik.
 
-## 
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795946788.jpg)
+*Deur Johan Pretorius - Eie werk, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/38976796*
 
 ## 📜 Rayların Arkasındaki Tarih: Rohan Vos'un Tutkusu ve Kurtarılan Hurda Vagonlar
 

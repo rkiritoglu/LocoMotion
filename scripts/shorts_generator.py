@@ -73,6 +73,11 @@ def tr_upper(text):
     return (text or "").replace("i", "İ").replace("ı", "I").upper()
 
 
+def tr_lower(text):
+    """Lowercase text following Turkish dotted/dotless 'I' rules."""
+    return (text or "").replace("İ", "i").replace("I", "ı").lower()
+
+
 def load_font(role, size):
     """Load Noto font for given role/size with safe fallback."""
     path = FONT_PATHS.get(role)
@@ -319,70 +324,378 @@ def _extract_passport_rows(body, meta):
     return compact
 
 
-def _extract_sections(body):
-    """Extract highlight sections from ### subheadings or non-passport ## headings."""
-    # Remove tables and images first so paragraphs cleanly represent story prose
-    cleaned = re.sub(r"<table[\s\S]*?</table>", "\n", body, flags=re.IGNORECASE)
-    cleaned = re.sub(r"!\[[^\]]*\]\([^)]*\)", "\n", cleaned)
-    # Remove italic caption lines directly under images or standalone
-    lines = cleaned.splitlines()
+_STOP_WORDS_TR = {
+    "bir", "ve", "ile", "olan", "için", "gibi", "kadar", "daha", "çok", "sonra",
+    "önce", "ama", "fakat", "ancak", "veya", "hem", "bu", "şu", "o", "de", "da",
+    "ki", "mi", "mu", "mı", "mü", "her", "ilk", "son", "durak", "adım", "giriş",
+    "varış", "yolculuk", "tren", "treni", "hattı", "rota", "rotası", "dünya",
+    "manzara", "manzarası", "fotoğrafı", "gezisi", "demiryolu", "özel", "tam",
+    "sadece", "artık", "burada", "oradan", "buradan", "büyük", "tarihi", "eski",
+}
 
-    sections_h3 = []
-    sections_h2 = []
-    cur_h3 = None
+_VISUAL_SCENE_ROOTS = (
+    "viyadü", "köprü", "kemer", "çukur", "yıldız", "gökyüz", "parılda", "otel",
+    "kanyon", "vadi", "buzul", "kumsal", "liman", "fener", "kulübe", "sokak",
+    "üzüm", "bağ", "kompartıman", "vagon", "maun", "kristal", "peron", "gar",
+    "istasyon", "şelale", "nehir", "göl", "karlı", "zirve", "bazilika", "kilise",
+    "kaktüs", "palmiye", "okyanus", "deniz", "duman", "buhar", "lokomotif",
+)
+
+_FILENAME_SEMANTIC_MAP = {
+    "carriage": ["vagon", "kompartıman"],
+    "interior": ["vagon", "kompartıman", "ahşap"],
+    "viaduct": ["viyadük", "kemer"],
+    "bridge": ["köprü", "kemer"],
+    "harbour": ["liman", "okyanus"],
+    "spiral": ["dairesel", "spiral"],
+    "canyon": ["kanyon", "nehir"],
+    "mountain": ["dağ", "zirve"],
+    "mountains": ["dağ", "zirve"],
+    "river": ["nehir"],
+    "sunset": ["günbatımı", "savana"],
+    "night": ["gece"],
+    "morning": ["sabah", "gündoğum"],
+    "waterfall": ["şelale"],
+    "arrival": ["varış", "gar"],
+    "departure": ["kalkış", "ayrılış"],
+}
+
+
+def _tokenize_keywords(text):
+    """Extract lowercase meaningful Turkish/proper-noun tokens from text."""
+    clean = clean_text_for_font(text)
+    raw_words = re.findall(r"[0-9A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû]{3,}", clean)
+    out = []
+    for w in raw_words:
+        wl = tr_lower(w)
+        if wl.isdigit() or wl in _STOP_WORDS_TR:
+            continue
+        if wl not in out:
+            out.append(wl)
+    return out
+
+
+def _tokens_match(a, b):
+    """Match two Turkish-inflected tokens via safe root/prefix overlap."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if len(a) >= 4 and len(b) >= 4:
+        common = 0
+        for ca, cb in zip(a, b):
+            if ca == cb:
+                common += 1
+            else:
+                break
+        min_len = min(len(a), len(b))
+        if common >= 5 or (common >= 4 and min_len <= 5):
+            return True
+    if len(a) >= 3 and len(b) >= 3 and (a in ("çay", "dağ", "kar", "göl", "bağ") or b in ("çay", "dağ", "kar", "göl", "bağ")):
+        short, long_w = (a, b) if len(a) <= len(b) else (b, a)
+        if len(short) == 3 and long_w.startswith(short):
+            return True
+    return False
+
+
+def _is_credit_caption(text):
+    low = tr_lower(text or "")
+    return any(
+        marker in low
+        for marker in (
+            "http://", "https://", "commons.wikimedia", "creativecommons",
+            "cc by", "own work", "eigenes werk", "eie werk", "photo taken by",
+            "flickr.com", "redirect/page",
+        )
+    )
+
+
+def _is_generic_alt(text, route_title=""):
+    low = tr_lower(text or "")
+    if not low:
+        return True
+    if any(g in low for g in ("demiryolu gezisi fotoğrafı", "rota görseli", "scenic train", "35mm film")):
+        return True
+    if route_title and low == tr_lower(route_title):
+        return True
+    return False
+
+
+def _extract_image_keywords(alt, caption, fname, route_title=""):
+    """Collect semantic tokens from meaningful alt text, caption, and non-generated filename."""
+    tokens = []
+
+    def add_words(words):
+        for w in words:
+            if w not in tokens:
+                tokens.append(w)
+
+    if not _is_generic_alt(alt, route_title=route_title):
+        add_words(_tokenize_keywords(alt))
+
+    if caption and not _is_credit_caption(caption):
+        add_words(_tokenize_keywords(caption))
+
+    stem = Path(fname).stem.lower()
+    if not stem.startswith("ai-ref"):
+        for part in re.split(r"[-_.\s]+", stem):
+            if len(part) < 3 or part.isdigit():
+                continue
+            if part in _FILENAME_SEMANTIC_MAP:
+                add_words(_FILENAME_SEMANTIC_MAP[part])
+            elif part not in ("train", "trains", "rail", "railway", "express", "view", "photo"):
+                add_words([part])
+
+    return tokens
+
+
+def _normalize_markdown_body(body):
+    """Strip HTML tables and unwrap heading-prefixed image tags left by visual edits."""
+    cleaned = re.sub(r"<table[\s\S]*?</table>", "\n", body or "", flags=re.IGNORECASE)
+    cleaned = re.sub(r"^#{1,6}\s+(!\[[^\]]*\]\([^)]+\))", r"\1", cleaned, flags=re.MULTILINE)
+    return cleaned
+
+
+def _reassign_border_images(sections, route_title=""):
+    """
+    If an image has clear landmark/caption keywords that do not match its parent section
+    at all, bind it to the image-less ### stop section whose heading explicitly names it.
+    """
+    for sec in sections:
+        if not sec["images"]:
+            continue
+        kept = []
+        for img_info in sec["images"]:
+            kws = img_info.get("keywords") or []
+            if not kws:
+                kept.append(img_info)
+                continue
+
+            cur_tokens = _tokenize_keywords(sec["heading"] + " " + " ".join(sec["paras"]))
+            overlaps_cur = any(_tokens_match(kw, ct) for kw in kws for ct in cur_tokens)
+            if overlaps_cur:
+                kept.append(img_info)
+                continue
+
+            best_target = None
+            best_score = 0
+            for cand in sections:
+                if cand is sec or cand["images"] or cand["kind"] != "h3":
+                    continue
+                head_tokens = _tokenize_keywords(cand["heading"])
+                score = sum(1 for kw in kws if any(_tokens_match(kw, ht) for ht in head_tokens))
+                if score > best_score:
+                    best_score = score
+                    best_target = cand
+
+            if best_target is not None and best_score >= 1:
+                best_target["images"].append(img_info)
+            else:
+                kept.append(img_info)
+        sec["images"] = kept
+
+
+def _parse_sections_with_images(body, valid_images, route_title=""):
+    """
+    Parse markdown sections chronologically while binding each embedded article image
+    and its preceding paragraph to the exact section containing it.
+    Returns (sections, ordered_markdown_images).
+    """
+    normalized = _normalize_markdown_body(body)
+    lines = normalized.splitlines()
+
+    sections = []
+    ordered_md_images = []
     cur_h2 = None
+    cur_h3 = None
+    in_skipped_h2 = False
+    last_para = None
 
-    skip_h2_keywords = ("pasaport", "heybesi", "pratik", "notlar", "ipuç", "tarih")
-
-    for raw in lines:
+    skip_h2_keywords = ("pasaport", "heybesi", "pratik", "notlar", "ipuç", "vesikas")
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
         s = raw.strip()
         if not s or s == "---" or s.startswith(">") or s.startswith("|"):
+            i += 1
             continue
+
+        # Image line inside article
+        img_m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)", s)
+        if img_m:
+            alt_text = clean_text_for_font(img_m.group(1))
+            src_raw = img_m.group(2).strip()
+            fname = src_raw.split("/")[-1].split("?")[0]
+
+            raw_caption = ""
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines):
+                nxt = lines[j].strip()
+                cap_m = re.match(r"^\*(.+)\*$", nxt)
+                if cap_m and not nxt.startswith("* **"):
+                    raw_caption = cap_m.group(1).strip()
+                    i = j
+
+            clean_caption = "" if _is_credit_caption(raw_caption) else clean_text_for_font(raw_caption)
+            img_path = valid_images.get(fname)
+            if img_path is not None:
+                if img_path not in ordered_md_images:
+                    ordered_md_images.append(img_path)
+                target_sec = cur_h3 if cur_h3 is not None else cur_h2
+                if target_sec is not None and not in_skipped_h2:
+                    target_sec["images"].append({
+                        "path": img_path,
+                        "fname": fname,
+                        "alt": alt_text,
+                        "caption": clean_caption,
+                        "keywords": _extract_image_keywords(alt_text, clean_caption, fname, route_title=route_title),
+                        "preceding_para": last_para or "",
+                    })
+                last_para = None
+            i += 1
+            continue
+
+        # Standalone italic caption line (not already consumed above)
         if re.match(r"^\*[^*]+\*$", s):
-            # Standalone italic caption line
+            i += 1
+            continue
+
+        m1 = re.match(r"^#\s+(.+)$", s)
+        if m1:
+            i += 1
             continue
 
         m3 = re.match(r"^###\s+(.+)$", s)
-        m2 = re.match(r"^##\s+(.+)$", s)
-        m1 = re.match(r"^#\s+(.+)$", s)
-        if m1:
-            continue
         if m3:
-            heading = clean_text_for_font(m3.group(1))
-            heading = re.sub(r"^\d+\.\s*", "", heading).strip()
-            cur_h3 = {"heading": heading, "paras": []}
-            sections_h3.append(cur_h3)
+            if not in_skipped_h2:
+                heading = clean_text_for_font(m3.group(1))
+                heading = re.sub(r"^\d+\.\s*", "", heading).strip()
+                cur_h3 = {"kind": "h3", "heading": heading, "paras": [], "images": []}
+                sections.append(cur_h3)
+                last_para = None
+            i += 1
             continue
+
+        m2 = re.match(r"^##\s+(.+)$", s)
         if m2:
             cur_h3 = None
+            last_para = None
             heading = clean_text_for_font(m2.group(1))
-            if any(kw in heading.lower() for kw in skip_h2_keywords):
+            if any(kw in tr_lower(heading) for kw in skip_h2_keywords):
+                in_skipped_h2 = True
                 cur_h2 = None
             else:
-                cur_h2 = {"heading": heading, "paras": []}
-                sections_h2.append(cur_h2)
+                in_skipped_h2 = False
+                cur_h2 = {"kind": "h2", "heading": heading, "paras": [], "images": []}
+                sections.append(cur_h2)
+            i += 1
             continue
 
-        # Prose / list line
+        # Short standalone bullet subheadings converted in WYSIWYG (e.g. '* Berekvam Kesişen Hatlar')
         if s.startswith("* ") or s.startswith("- "):
+            raw_bullet = s[2:].strip()
+            clean_bullet = clean_text_for_font(raw_bullet)
+            if (
+                not in_skipped_h2
+                and cur_h2 is not None
+                and "**" not in raw_bullet
+                and 4 <= len(clean_bullet) <= 75
+                and not clean_bullet.endswith((".", "!", "?", ";", ":"))
+                and not _is_credit_caption(raw_bullet)
+            ):
+                cur_h3 = {"kind": "h3", "heading": clean_bullet, "paras": [], "images": []}
+                sections.append(cur_h3)
+                last_para = None
+            i += 1
             continue
-        prose = clean_text_for_font(s)
-        if len(prose) < 25:
-            continue
-        if cur_h3 is not None:
-            cur_h3["paras"].append(prose)
-        elif cur_h2 is not None:
-            cur_h2["paras"].append(prose)
 
-    chosen = [s for s in sections_h3 if s["heading"] and s["paras"]]
-    if len(chosen) < 2:
-        # Supplement with H2 sections without duplicating headings
-        seen = {c["heading"] for c in chosen}
-        for s in sections_h2:
-            if s["heading"] and s["paras"] and s["heading"] not in seen:
-                chosen.append(s)
-                seen.add(s["heading"])
-    return chosen
+        if not in_skipped_h2:
+            prose = clean_text_for_font(s)
+            if len(prose) >= 25 and not _is_credit_caption(s):
+                target_sec = cur_h3 if cur_h3 is not None else cur_h2
+                if target_sec is not None:
+                    target_sec["paras"].append(prose)
+                    last_para = prose
+
+        i += 1
+
+    _reassign_border_images(sections, route_title=route_title)
+    usable = [sec for sec in sections if sec["heading"] and sec["paras"]]
+    return usable, ordered_md_images
+
+
+def select_visually_aligned_sentences(section, img_info=None, ideal_max=185):
+    """
+    Pick 1 or 2 complete Turkish sentences from a section that best match its heading,
+    embedded image semantics, visual landscape terms, and direct image proximity.
+    """
+    paras = section.get("paras") or []
+    if not paras:
+        return ""
+
+    head_tokens = _tokenize_keywords(section.get("heading", ""))
+    img_tokens = (img_info or {}).get("keywords") or []
+    prec_para = (img_info or {}).get("preceding_para") or ""
+
+    candidates = []
+    for p_idx, p in enumerate(paras):
+        sents = split_turkish_sentences(p)
+        in_prec = bool(prec_para and p == prec_para)
+        for s_idx, (sent, ok) in enumerate(sents):
+            if ok and len(sent) >= 24:
+                candidates.append({
+                    "p_idx": p_idx,
+                    "s_idx": s_idx,
+                    "text": sent,
+                    "tokens": _tokenize_keywords(sent),
+                    "in_prec": in_prec,
+                })
+
+    if not candidates:
+        return pick_complete_sentences(" ".join(paras[:2]), ideal_max=ideal_max, prefer_punchline=False)
+
+    best_idx = 0
+    best_score = -9999
+    for idx, c in enumerate(candidates):
+        stoks = c["tokens"]
+        score = 0
+        # Heading keyword overlap
+        score += sum(4 for ht in head_tokens if any(_tokens_match(ht, st) for st in stoks))
+        # Image alt/caption/filename keyword overlap (highest priority for visual-text harmony)
+        score += sum(10 for it in img_tokens if any(_tokens_match(it, st) for st in stoks))
+        # Concrete visual scenery cue density
+        low_sent = tr_lower(c["text"])
+        visual_hits = sum(1 for root in _VISUAL_SCENE_ROOTS if root in low_sent)
+        score += min(4, visual_hits) * 3
+        # Bonus if sentence belongs directly to paragraph immediately before image
+        if c["in_prec"]:
+            score += 4
+        # Length comfort window
+        slen = len(c["text"])
+        if 48 <= slen <= ideal_max:
+            score += 2
+        elif slen > ideal_max + 45:
+            score -= 5
+
+        if score > best_score:
+            best_score = score
+            best_idx = idx
+
+    chosen = candidates[best_idx]
+    # If the best sentence is quite short, pair cleanly with an adjacent sentence in the same paragraph
+    if len(chosen["text"]) < 72:
+        if best_idx + 1 < len(candidates) and candidates[best_idx + 1]["p_idx"] == chosen["p_idx"]:
+            combined = f"{chosen['text']} {candidates[best_idx + 1]['text']}"
+            if len(combined) <= ideal_max:
+                return combined
+        if best_idx - 1 >= 0 and candidates[best_idx - 1]["p_idx"] == chosen["p_idx"]:
+            combined = f"{candidates[best_idx - 1]['text']} {chosen['text']}"
+            if len(combined) <= ideal_max:
+                return combined
+
+    return chosen["text"]
 
 
 def _extract_tip(body):
@@ -398,7 +711,7 @@ def _extract_tip(body):
 
 
 def parse_route_for_shorts(route_id):
-    """Parse route markdown & images into structured Shorts story scenes with complete sentences."""
+    """Parse route markdown & images into visually-aligned Shorts story scenes with complete sentences."""
     route_dir = ROUTES_DIR / route_id
     index_file = route_dir / "index.md"
     if not index_file.exists():
@@ -411,7 +724,7 @@ def parse_route_for_shorts(route_id):
     title = clean_text_for_font(raw_title)
     country = clean_text_for_font(meta.get("country") or "Dünya Demiryolları")
 
-    # Collect valid image files, prioritizing images explicitly placed in the article markdown
+    # Collect valid image files on disk
     images_dir = route_dir / "images"
     valid_images = {}
     if images_dir.exists():
@@ -419,14 +732,10 @@ def parse_route_for_shorts(route_id):
             if img.is_file() and not img.name.startswith(".") and img.stat().st_size > 500:
                 valid_images[img.name] = img
 
-    ordered_images = []
-    for m in re.finditer(r"!\[[^\]]*\]\(([^)]+)\)", body):
-        fname = m.group(1).strip().split("/")[-1].split("?")[0]
-        if fname in valid_images and valid_images[fname] not in ordered_images:
-            ordered_images.append(valid_images[fname])
-    for fname, path_obj in valid_images.items():
-        if path_obj not in ordered_images:
-            ordered_images.append(path_obj)
+    sections, markdown_images = _parse_sections_with_images(body, valid_images, route_title=title)
+
+    # CRITICAL RULE: Never mix deleted/unreferenced directory images if the article has its own images
+    ordered_images = list(markdown_images) if markdown_images else list(valid_images.values())
 
     # Opening blockquote epigraph (always complete, never chopped mid-sentence)
     epigraph = ""
@@ -440,26 +749,35 @@ def parse_route_for_shorts(route_id):
     if quote_lines:
         epigraph = pick_complete_sentences(" ".join(quote_lines), ideal_max=190, prefer_punchline=True)
     if not epigraph:
-        # Fallback to first narrative paragraph
         for line in body.splitlines():
             s = clean_text_for_font(line)
             if len(s) >= 40 and not line.strip().startswith("#"):
                 epigraph = pick_complete_sentences(s, ideal_max=185, prefer_punchline=False)
                 break
 
-    sections = _extract_sections(body)
     tip_text = _extract_tip(body)
 
-    # Short display title for cards
     short_title = title
     if ":" in title:
         after = title.split(":", 1)[1].strip()
         if len(after) >= 6:
             short_title = after
 
+    # Prioritize narrative sections that actually own a photograph in the article
+    img_h3 = [s for s in sections if s["kind"] == "h3" and s["images"]]
+    img_any = [s for s in sections if s["images"]]
+
+    if len(img_h3) >= 3:
+        highlight_candidates = img_h3[:4]
+    elif len(img_any) >= 2:
+        highlight_candidates = img_any[:3]
+    else:
+        h3_all = [s for s in sections if s["kind"] == "h3"]
+        highlight_candidates = h3_all[:3] if len(h3_all) >= 2 else sections[:3]
+
     scenes = []
 
-    # Scene 1: Intro (directly to visual highlights — full title + full epigraph, no cutoff)
+    # Scene 1: Intro (uses lead markdown image matching the opening station/train mood)
     intro_body = epigraph or "Rayların ötesinde unutulmaz bir demiryolu serüveni."
     if epigraph:
         intro_narration = ensure_sentence_end(f"Hazır mısınız? {short_title}! {epigraph}", ".")
@@ -467,6 +785,8 @@ def parse_route_for_shorts(route_id):
         intro_narration = ensure_sentence_end(
             f"Hazır mısınız? {short_title}! Rayların ötesinde unutulmaz bir serüven!", "!"
         )
+    intro_sec_imgs = next((s["images"] for s in sections if s["kind"] == "h2" and s["images"]), None)
+    intro_img = intro_sec_imgs[0]["path"] if intro_sec_imgs else (ordered_images[0] if ordered_images else None)
     scenes.append({
         "kind": "intro",
         "badge": tr_upper(country),
@@ -475,13 +795,25 @@ def parse_route_for_shorts(route_id):
         "rows": [],
         "narration": intro_narration,
         "base_duration": 5.5,
+        "image_path": intro_img,
     })
 
-    # Scenes 2-4: Up to 3 lively stop highlights (complete headings & complete sentences)
-    highlight_candidates = sections[:3]
+    # Scenes 2-5: Highlight scenes paired 1-to-1 with their section's photograph & visually-aligned text
+    summary_budget = 175 if len(highlight_candidates) >= 4 else 185
+    used_highlight_imgs = []
     for idx, sec in enumerate(highlight_candidates, start=1):
+        img_info = sec["images"][0] if sec["images"] else None
+        if img_info:
+            sc_img = img_info["path"]
+        elif ordered_images:
+            sc_img = ordered_images[idx % len(ordered_images)]
+        else:
+            sc_img = None
+        if sc_img is not None:
+            used_highlight_imgs.append(sc_img)
+
         headline = clean_full_headline(sec["heading"])
-        summary = pick_complete_sentences(" ".join(sec["paras"][:2]), ideal_max=185, prefer_punchline=False)
+        summary = select_visually_aligned_sentences(sec, img_info=img_info, ideal_max=summary_budget)
         head_spoken = headline if headline.endswith(("!", "?", ".")) else f"{headline}!"
         spoken_text = f"{head_spoken} {summary}" if summary else head_spoken
         scenes.append({
@@ -491,22 +823,32 @@ def parse_route_for_shorts(route_id):
             "body": summary,
             "rows": [],
             "narration": ensure_sentence_end(spoken_text, "."),
-            "base_duration": 7.5,
+            "base_duration": 7.0 if len(highlight_candidates) >= 4 else 7.5,
+            "image_path": sc_img,
         })
 
-    if len(highlight_candidates) < 3 and tip_text:
-        idx = len(highlight_candidates) + 1
+    if not highlight_candidates and tip_text:
         scenes.append({
             "kind": "highlight",
-            "badge": f"0{idx} • GEZGİN TÜYOSU",
+            "badge": "01 • GEZGİN TÜYOSU",
             "headline": "Yolculuk İpucu",
             "body": tip_text,
             "rows": [],
             "narration": ensure_sentence_end(f"Küçük bir gezgin tüyosu! {tip_text}", "."),
             "base_duration": 7.0,
+            "image_path": ordered_images[0] if ordered_images else None,
         })
 
-    # Scene 5: Outro Scene
+    # Final Outro Scene: prefer any unused article photo, else route hero image (avoid repeating previous scene photo)
+    last_scene_img = scenes[-1]["image_path"] if scenes else None
+    unused_md_imgs = [p for p in ordered_images if p not in used_highlight_imgs and p != last_scene_img]
+    if unused_md_imgs:
+        outro_img = unused_md_imgs[-1]
+    elif ordered_images:
+        outro_img = ordered_images[0] if ordered_images[0] != last_scene_img else ordered_images[-1]
+    else:
+        outro_img = None
+
     scenes.append({
         "kind": "outro",
         "badge": "LOCOMOTION",
@@ -514,15 +856,9 @@ def parse_route_for_shorts(route_id):
         "body": short_title,
         "rows": [],
         "narration": "Bu eşsiz tren yolculuğunun tüm detayları ve haritası için LocoMotion'ı mutlaka ziyaret edin!",
-        "base_duration": 5.5,
+        "base_duration": 5.2,
+        "image_path": outro_img,
     })
-
-    # Assign images cleanly across scenes
-    for i, sc in enumerate(scenes):
-        if ordered_images:
-            sc["image_path"] = ordered_images[i % len(ordered_images)]
-        else:
-            sc["image_path"] = None
 
     return {
         "id": route_id,
@@ -1112,9 +1448,24 @@ def build_mixed_audio(scenes, start_offsets, total_dur, audio_mode, tmp_dir):
 
 
 def get_route_shorts_preview(route_id):
-    """Return detected foreign languages and term-by-term pronunciation preview for a route."""
+    """Return detected languages, pronunciations, and aligned scene-image pairs for a route."""
     story = parse_route_for_shorts(route_id)
-    return preview_route_pronunciations(story)
+    result = preview_route_pronunciations(story)
+    enriched_scenes = []
+    for sp, sc in zip(result.get("scenes", []), story.get("scenes", [])):
+        img_path = sc.get("image_path")
+        img_name = img_path.name if img_path else None
+        img_url = f"content/routes/{route_id}/images/{urllib.parse.quote(img_name)}" if img_name else None
+        enriched_scenes.append({
+            **sp,
+            "badge": sc.get("badge", ""),
+            "headline": sc.get("headline", ""),
+            "body": sc.get("body", ""),
+            "image_name": img_name,
+            "image_url": img_url,
+        })
+    result["scenes"] = enriched_scenes
+    return result
 
 
 def generate_route_short(
@@ -1208,9 +1559,15 @@ def generate_route_short(
 
         total_dur = _solve_within_cap()
         while total_dur > cap_dur and sum(1 for s in scenes if s["kind"] == "highlight") > 1:
-            # Drop the last highlight scene cleanly instead of chopping any sentence mid-way
-            drop_idx = max(i for i, s in enumerate(scenes) if s["kind"] == "highlight")
+            # Drop a middle highlight cleanly when >=3 exist so the climactic arrival photo/scene stays
+            hl_indices = [i for i, s in enumerate(scenes) if s["kind"] == "highlight"]
+            drop_idx = hl_indices[-2] if len(hl_indices) >= 3 else hl_indices[-1]
             scenes.pop(drop_idx)
+            hl_num = 1
+            for s in scenes:
+                if s["kind"] == "highlight":
+                    s["badge"] = f"0{hl_num} • ÖNE ÇIKAN DURAK"
+                    hl_num += 1
             n_scenes = len(scenes)
             total_dur = _solve_within_cap()
 

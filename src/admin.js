@@ -2180,8 +2180,12 @@ function openShortsGeneratorModal() {
 
   const loading = document.getElementById("shorts-gen-loading");
   const btn = document.getElementById("btn-generate-shorts");
+  const emptyBox = document.getElementById("shorts-empty-preview");
+  const resultBox = document.getElementById("shorts-result-box");
   if (loading) loading.classList.add("hidden");
   if (btn) btn.disabled = false;
+  if (resultBox) resultBox.classList.add("hidden");
+  if (emptyBox) emptyBox.classList.remove("hidden");
 
   toggleShortsVoiceControls();
   modal.classList.remove("hidden");
@@ -2266,6 +2270,53 @@ async function loadShortsPronunciationPreview(routeId) {
       <span class="pron-box-title">Tespit Edilen Diller:</span> ${langs || '<span class="pron-lang-tag">Türkçe</span>'}
     </div>
     <div class="pron-chips-wrap">${chipsHtml}</div>
+  `;
+
+  renderShortsSceneAlignmentPreview(res.data.scenes || []);
+}
+
+function renderShortsSceneAlignmentPreview(scenes) {
+  const emptyBox = document.getElementById("shorts-empty-preview");
+  if (!emptyBox) return;
+
+  if (!Array.isArray(scenes) || scenes.length === 0) {
+    emptyBox.innerHTML = `
+      <span style="font-size: 2.6rem; display: block; margin-bottom: 10px;">📱</span>
+      <strong>1080×1920 Dikey Shorts Önizlemesi</strong>
+      <p style="font-size: 0.85rem; color: #64748b; margin-top: 6px; line-height: 1.5;">
+        Sol taraftan dosya adını kontrol edip <strong>"Shorts Videosunu Üret & Kaydet"</strong> butonuna bastığınızda 60 saniyeyi geçmeyen özet videonuz yereldeki klasöre kaydedilir ve burada oynatılır.
+      </p>
+    `;
+    return;
+  }
+
+  const cardsHtml = scenes.map((sc, idx) => {
+    const thumbHtml = sc.image_url
+      ? `<img src="${escapeShortHtml(sc.image_url)}" alt="${escapeShortHtml(sc.image_name || sc.headline)}" class="scene-plan-thumb">`
+      : `<div class="scene-plan-thumb scene-plan-thumb-empty">🚂</div>`;
+    const bodyText = sc.body || sc.original || "";
+    const imgLabel = sc.image_name ? `🖼️ ${escapeShortHtml(sc.image_name)}` : "🖼️ Varsayılan Sahne";
+    return `
+      <div class="scene-plan-item">
+        ${thumbHtml}
+        <div class="scene-plan-meta">
+          <div class="scene-plan-top">
+            <span class="scene-plan-badge">${idx + 1}. ${escapeShortHtml(sc.badge || sc.kind)}</span>
+            <span class="scene-plan-img-name" title="${escapeShortHtml(sc.image_name || '')}">${imgLabel}</span>
+          </div>
+          <div class="scene-plan-headline">${escapeShortHtml(sc.headline || "")}</div>
+          <div class="scene-plan-body">${escapeShortHtml(bodyText)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  emptyBox.innerHTML = `
+    <div class="scene-plan-header">
+      <strong>🎞️ Sahne – Görsel Eşleşme Önizlemesi (${scenes.length} Sahne)</strong>
+      <span>Video üretildiğinde her sahne kendi fotoğrafı ve cümlesiyle işlenir.</span>
+    </div>
+    <div class="scene-plan-list">${cardsHtml}</div>
   `;
 }
 
