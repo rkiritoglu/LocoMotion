@@ -1,5 +1,5 @@
 {
-  "generated_at": 1795949780,
+  "generated_at": 1795953381,
   "routes": [
     {
       "id": "california-zephyr-1795090986",
@@ -19,10 +19,12 @@
       "images": [
         "ai-ref-1795097325.jpg",
         "ai-ref-1795097499.jpg",
-        "ai-ref-1795097643.jpg"
+        "ai-ref-1795097643.jpg",
+        "ai-ref-1795952648.jpg"
       ],
       "markdownImages": [
         "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1795952648.jpg",
         "content/routes/california-zephyr-1795090986/images/ai-ref-1795097325.jpg"
       ],
       "heroImage": "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
@@ -41,7 +43,7 @@
         ]
       },
       "createdAt": 1795097820,
-      "updatedAt": 1795948229
+      "updatedAt": 1795953368
     },
     {
       "id": "centovalli-express",

@@ -47,6 +47,8 @@ Kondüktörün gümüş düdüğü istasyon tavanında yankılandı ve tren ilk 
 
 Tren kentin banliyölerini hızla geride bırakıp yemyeşil nehir yataklarını takip eden dar boğazlara girdi. Vadinin tabanında coşkuyla akan dağ nehirleri, rayların hemen birkaç metre aşağısında köpürerek akarken, pencerelerden süzülen sabah ışığı kompartıman duvarlarında dans ediyordu.
 
+![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1795952648.jpg)
+
 ### 2. Efsanevi Viyadük ve Mühendislik Zaferi
 
 Rotanın en kritik dönüm noktasına geldiğimizde tren hızını hafifçe kesti ve geniş bir kavis çizerek yüz metrelerce derinliğindeki uçurumun üzerine inşa edilmiş devasa taş viyadüğe girdi. Hiçbir korkuluğun ya da toprağın görünmediği bu noktada tren adeta gökyüzünde asılı kalıyor; pencereden geriye baktığınızda lokomotifin kıvrılarak tünellere dalışını hayranlıkla izliyorsunuz.
