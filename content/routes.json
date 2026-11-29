@@ -1,5 +1,5 @@
 {
-  "generated_at": 1795098812,
+  "generated_at": 1795943388,
   "routes": [
     {
       "id": "jacobite-steam-train",
@@ -109,13 +109,20 @@
         "ai-ref-1795084778.jpg",
         "ai-ref-1795090107.jpg",
         "ai-ref-1795090413.jpg",
+        "ai-ref-1795941202.jpg",
+        "ai-ref-1795942432.jpg",
+        "ai-ref-1795942638.jpg",
+        "ai-ref-1795942885.jpg",
+        "ai-ref-1795943285.jpg",
         "karoo-sunset.jpg",
         "rovos-safari-train.jpg"
       ],
       "markdownImages": [
         "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
-        "content/routes/rovos-rail/images/ai-ref-1795090413.jpg",
-        "content/routes/rovos-rail/images/karoo-sunset.jpg"
+        "content/routes/rovos-rail/images/ai-ref-1795942638.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795942432.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795942885.jpg",
+        "content/routes/rovos-rail/images/ai-ref-1795943285.jpg"
       ],
       "heroImage": "content/routes/rovos-rail/images/ai-ref-1795090107.jpg",
       "markdownPath": "content/routes/rovos-rail/index.md",
@@ -133,7 +140,7 @@
         ]
       },
       "createdAt": 1795093622,
-      "updatedAt": 1795093622
+      "updatedAt": 1795943342
     },
     {
       "id": "california-zephyr-1795090986",
@@ -219,7 +226,7 @@
         ]
       },
       "createdAt": 1795090875,
-      "updatedAt": 1795090875
+      "updatedAt": 1795122169
     },
     {
       "id": "rocky-mountaineer",
@@ -334,11 +341,13 @@
         "ai-ref-1795081055.jpg",
         "ai-ref-1795081119.jpg",
         "ai-ref-1795082842.jpg",
+        "ai-ref-1795524898.jpg",
         "andes-valley.jpg",
         "polvorilla-bridge.jpg"
       ],
       "markdownImages": [
         "content/routes/tren-a-las-nubes/images/ai-ref-1795081119.jpg",
+        "content/routes/tren-a-las-nubes/images/ai-ref-1795524898.jpg",
         "content/routes/tren-a-las-nubes/images/ai-ref-1795082842.jpg"
       ],
       "heroImage": "content/routes/tren-a-las-nubes/images/ai-ref-1795081119.jpg",
@@ -357,7 +366,7 @@
         ]
       },
       "createdAt": 1795082899,
-      "updatedAt": 1795082899
+      "updatedAt": 1795525180
     },
     {
       "id": "flam-railway",

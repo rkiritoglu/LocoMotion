@@ -77,9 +77,8 @@ Sabah saat 05.30 sularında hafifçe araladığım perdeden içeri giren kızıl
 
 Saat 06.27'de tren Okayama Garı'nda durdu. Burada Japon demiryolu meraklılarının perona döküldüğü ünlü ritüel gerçekleşti: 14 vagonlu devasa tren, otomatik kancalarını çözerek iki ayrı trene bölündü:
 
-* Ön 7 vagon (*Sunrise Seto*) güneye, Shikoku Adası'na;
-
-* Arka 7 vagon (*Sunrise Izumo*) ise kuzeye, Şinto tapınaklarının diyarı Izumo'ya yöneldi.
+* Ön 7 vagon güneye, Shikoku Adası'na;
+* Arka 7 vagon  ise kuzeye, Şinto tapınaklarının diyarı Izumo'ya yöneldi.
 
 ### 4. Büyük Seto Köprüsü ve Denizin Üzerinde Süzülüş (Sunrise Seto)
 
@@ -102,17 +101,10 @@ Kuzeye giden Izumo treni ise Chugoku dağlarının derin nehir vadilerini aşara
 ## 🧭 Gezginin Heybesi: Sahadan Pratik Tüyolar
 
 * **Duş Kartı Yarışı:**
-
 * Trende 3. ve 10. vagonlarda duş kabinleri bulunur. Duş alabilmek için 330 Yen karşılığında otomatlardan "Duş Kartı" (Shower Card) almanız gerekir. Kartlar trene binildikten sonra 10 dakika içinde tükendiği için vagona biner binmez ilk iş olarak duş kartınızı alın!
-
 * **Nobi Nobi Tatami ve JR Pass:**
-
 * Japan Rail Pass (JR Pass) sahipleri için Nobi Nobi (tatami zeminli açık kabin) koltukları tamamen **ÜCRETSİZDİR** (ekstra yataklı vagon ücreti ödenmez). Özel kabinler (Single / Solo) ise ek ücret gerektirir.
-
 * **Akşam Bentosu Hazırlığı:**
-
 * Trende restoran vagonu veya yemek servisi yoktur; sadece içecek otomatları bulunur. Tren kalkmadan önce Tokyo İstasyonu altındaki ünlü *Ekibenya Matsuri *dükkanından geleneksel bir tren seferi bentosu (örneğin Shinkansen kömürde ızgara bento) ve yeşil çayınızı almayı unutmayın.
-
 * **Bilet Uyarısı:**
-
 * Sunrise Express Japonya'nın en popüler trenidir. Biletler kalkış gününden tam 1 ay önce saat 10.00'da JR gişelerinde ve internette satışa çıkar ve dakikalar içinde tükenir.

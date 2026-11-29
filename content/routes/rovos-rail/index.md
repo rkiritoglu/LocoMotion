@@ -70,27 +70,35 @@ Koyu yeşil ve fildişi renkli nostaljik vagonuma geçtiğimde geniş tik ağac�
 
 Tren yola çıktıktan sonra dünyanın en büyük altın yataklarının bulunduğu tarihi Witwatersrand havzasını geride bırakıp Highveld düzlüklerine uzandı.
 
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942638.jpg)
+*I, Bothar, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/2419425*
+
 ### 2. Kimberley ve Büyük Çukur (The Big Hole)
 
 Yolculuğun ilk büyük molası 1870'lerin elmas hücumunun kalbi Kimberley'de verildi. İnsan eliyle kazılmış dünyanın en büyük maden çukuru olan **The Big Hole** ve tarihi De Beers elmas müzesi ziyaret edildi.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795090413.jpg)
-
----
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942432.jpg)
+*https://www.facebook.com/100064909620993/posts/little-karoo-skiesstunning-even-with-the-moon-around-first-wfv-image-is-with-a-3/1582140203959619/*
 
 ### 3. Karoo Çölü'nde Sonsuz Yıldızlar
 
 Gece çöktüğünde tren Karoo Yarı-Çölü'nün kurak ve engin platolarına girdi. Akşam yemeğinden sonra trenin en arka vagonundaki açık hava balkonuna çıktığımda, zifiri karanlık gökyüzünde parıldayan Güney Haçı ve milyonlarca yıldız nefes kesiciydi.
 
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795942885.jpg)
+*By Ann Williams - Own work, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/21385910*
+
 ### 4. Matjiesfontein: Viktorya Dönemi Vaha Kasabası
 
 Sabah saatlerinde tren, 1890'da İskoç girişimci James Logan tarafından çölde kurulan Viktorya tarzı tarihi **Matjiesfontein** kasabasında durdu. Londra tarzı kırmızı telefon kulübeleri, Lord Milner Oteli ve gaz lambalarıyla aydınlatılan sokaklarda yürürken zamanda 130 yıl geriye gitmiş gibiydik.
+
+![Demiryolu Gezisi Fotoğrafı](content/routes/rovos-rail/images/ai-ref-1795943285.jpg)
+*Deur Johan Pretorius - Eie werk, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/38976796*
 
 ### 5. Hex River Vadisi ve Cape Town'a Görkemli Varış
 
 Son gün tren dik Hex River dağ geçitlerini aşıp Western Cape'in üzüm bağlarıyla kaplı vadilerine indi. Ufukta heybetli Masa Dağı (Table Mountain) ve Atlantik Okyanusu belirdiğinde, Afrika kıtasının güney ucundaki Cape Town Garı'na alkışlar arasında girdik.
 
-## ![Karoo Gün Batımı](content/routes/rovos-rail/images/karoo-sunset.jpg)
+## 
 
 ## 📜 Rayların Arkasındaki Tarih: Rohan Vos'un Tutkusu ve Kurtarılan Hurda Vagonlar
 
@@ -103,17 +111,10 @@ Bugün Rovos Rail, İngiliz Kraliyet Ailesi trenlerinden bile daha konforlu kabu
 ## 🧭 Gezginin Heybesi: Sahadan Pratik Tüyolar
 
 * **Açık Balkon (Observation Car) Deneyimi:**
-
 * Trenin en sonundaki açık balkon, özellikle gün batımında savanadaki antilop, devekuşu ve babun sürülerini fotoğraflamak için tartışmasız en büyüleyici noktadır. Rüzgara karşı yanınıza sıcak bir şal veya hırka alın.
-
 * **Akşam Yemeği Töreni:**
-
 * Akşam yemekleri Güney Afrika'nın en iyi şefleri tarafından hazırlanır. Yerel av etleri (springbok, devekuşu filetosu), Karoo kuzu eti ve Stellenbosch'un ödüllü şarapları eşliğinde sunulan 4 kaplık akşam yemeğine mutlaka smokin/takım elbise ile katılın.
-
 * **Matjiesfontein - Tren Yürüyüşü:**
-
 * Tren Matjiesfontein'e varmadan önceki son 5 kilometrede kondüktör yürümek isteyen yolcuları ray kenarında indirir. Karoo çölünün serin sabah havasında rayları takip ederek kasabaya yürümek unutulmaz bir deneyimdir.
-
 * **Rezervasyon Uyarısı:**
-
 * Rovos Rail seferleri çok sınırlı sayıda kabine sahiptir ve lüks seyahat severler tarafından 6-12 ay öncesinden kapatılır. Seyahatinizi en az yarım yıl önceden planlayın.

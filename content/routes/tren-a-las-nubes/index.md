@@ -40,7 +40,7 @@ tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"]
 </tr>
 <tr>
 <td align="left"><strong>Mühendislik İlkesi:</strong></td>
-<td align="left">Hiçbir dişli ray (<em>rack rail</em>) kullanılmadan sadece zikzaklar ve spirallerle irtifa kazanımı</td>
+<td align="left">Hiçbir dişli ray (<em style="display: inline !important;">rack rail</em>) kullanılmadan sadece zikzaklar ve spirallerle irtifa kazanımı</td>
 </tr>
 <tr>
 <td align="left"><strong>Özel Donanım:</strong></td>
@@ -52,7 +52,7 @@ tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"]
 
 ## Peronda İlk Adım: Kırmızı Topraklardan Göğe Tırmanış
 
-Sabahın ilk ışıkları Salta'nın sömürge dönemi çan kulelerini kızıla boyarken gardaydım. Mavi-beyaz renkli heybetli dizel lokomotif derin homurtularla peronda nefes alıyordu. Kompartımana girdiğimde dağ rehberleri yolculara irtifa hastalığına (*soroche*) karşı koka yaprakları ve sıcak koka çayı (*mate de coca*) ikram ediyordu.
+Sabahın ilk ışıkları Salta'nın sömürge dönemi çan kulelerini kızıla boyarken gardaydım. Mavi-beyaz renkli heybetli dizel lokomotif derin homurtularla peronda nefes alıyordu. Kompartımana girdiğimde dağ rehberleri yolculara irtifa hastalığına (*soroche*) karşı koka yaprakları ve sıcak koka çayı ( *mate de coca*) ikram ediyordu.
 
 Kondüktörün düdüğüyle tren hareket ettiğinde, saniyeler içinde kentin banliyöleri geride kaldı ve And Dağları'nın devasa kırmızı kanyonları vagonları yuttu.
 
@@ -65,11 +65,16 @@ Kondüktörün düdüğüyle tren hareket ettiğinde, saniyeler içinde kentin b
 
 ### 1. Quebrada del Toro ve Dev Kaktüsler (km 40)
 
-Tren Quebrada del Toro (Boğa Boğazı) kanyonuna girdiğinde, yamaçlarda boyu 10 metreyi bulan asırlık *Cardón* kaktüsleri belirdi. Nehir yatağını takip eden raylar, kızıl kaya yarıklarının içinden kıvrılarak yükseliyordu.
+Tren Quebrada del Toro (Boğa Boğazı) kanyonuna girdiğinde, yamaçlarda boyu 10 metreyi bulan asırlık *Cardón *kaktüsleri belirdi. Nehir yatağını takip eden raylar, kızıl kaya yarıklarının içinden kıvrılarak yükseliyordu.
 
 ### 2. Chorrillos Zikzakları (İrtifa Fethi)
 
 Eğim o kadar dikleşti ki trenin düz tırmanması imkansız hale geldi. Amerikalı mühendis Richard Maury'nin dehası burada devreye girdi: Tren bir kör hatta girip duruyor, makas değişiyor ve geri geri giderek dağın bir üst katına tırmanıyordu. Zikzaklarla irtifa fethedildikten sonra Puna Yaylası açıldı.
+
+![Demiryolu Gezisi Fotoğrafı](content/routes/tren-a-las-nubes/images/ai-ref-1795524898.jpg)
+*Luca Galuzzi (Lucag) - Photo taken by (Luca Galuzzi) * http://www.galuzzi.it, CC BY-SA 2.5, https://commons.wikimedia.org/wiki/Special:Redirect/page/1810797*
+
+---
 
 ### 3. San Antonio de los Cobres Madenci Kasabası (km 196)
 
@@ -95,17 +100,10 @@ Avrupalı mühendislerin "bu dağlar dişli ray olmadan aşılamaz" dediği coğ
 ## 🧭 Gezginin Heybesi: Sahadan Pratik Tüyolar
 
 * **İrtifa Hastalığı (Soroche) Önlemleri:**
-
 * 4000 metrenin üzerinde oksijen seviyesi %40 düşer. Seyahatten önceki gün bol su için, ağır yemeklerden ve alkolden kaçının. Trende ikram edilen koka çayını yavaş yudumlarla tüketin; baş dönmesi hissederseniz vagon görevlilerinden hemen oksijen maskesi talep edin.
-
 * **Fotoğrafçılık Tavsiyesi:**
-
 * La Polvorilla viyadüğü hafif sola kavis çizer. Tren viyadüğe girerken sol pencereden lokomotifin çelik kemerlerin üzerindeki kavisini çekebilirsiniz.
-
 * **Mola & Yerel Alışveriş:**
-
 * San Antonio de los Cobres molasında yerel kadınların dokuduğu hakiki lama ve alpaka yününden eldiven, bere ve pançoları çok uygun fiyatlara satın alabilirsiniz.
-
 * **Bilet Uyarısı:**
-
 * Tren haftada sadece belirli günlerde çalışır ve kış aylarında yoğun talep görür. Biletinizi Tren a las Nubes resmi sitesinden en az 1 ay önceden ayırtın.
