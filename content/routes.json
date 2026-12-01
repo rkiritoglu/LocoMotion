@@ -1,5 +1,5 @@
 {
-  "generated_at": 1795953381,
+  "generated_at": 1796127463,
   "routes": [
     {
       "id": "california-zephyr-1795090986",
@@ -20,14 +20,21 @@
         "ai-ref-1795097325.jpg",
         "ai-ref-1795097499.jpg",
         "ai-ref-1795097643.jpg",
-        "ai-ref-1795952648.jpg"
+        "ai-ref-1795952648.jpg",
+        "ai-ref-1796124379.jpg",
+        "ai-ref-1796124418.jpg",
+        "ai-ref-1796124571.jpg",
+        "ai-ref-1796124825.jpg",
+        "ai-ref-1796125302.jpg",
+        "ai-ref-1796125333.jpg"
       ],
       "markdownImages": [
-        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
-        "content/routes/california-zephyr-1795090986/images/ai-ref-1795952648.jpg",
-        "content/routes/california-zephyr-1795090986/images/ai-ref-1795097325.jpg"
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1796124418.jpg",
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1796124571.jpg",
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1796125302.jpg",
+        "content/routes/california-zephyr-1795090986/images/ai-ref-1796125333.jpg"
       ],
-      "heroImage": "content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg",
+      "heroImage": "content/routes/california-zephyr-1795090986/images/ai-ref-1796124418.jpg",
       "markdownPath": "content/routes/california-zephyr-1795090986/index.md",
       "has_content": true,
       "metadata": {
@@ -43,7 +50,7 @@
         ]
       },
       "createdAt": 1795097820,
-      "updatedAt": 1795953368
+      "updatedAt": 1796127433
     },
     {
       "id": "centovalli-express",

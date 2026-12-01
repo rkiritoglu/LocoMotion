@@ -28,18 +28,16 @@ tags: ["Buharlı Tren", "Dağ Manzarası", "Tarihi Hat"]
 </tbody>
 </table>
 
----
+![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1796124418.jpg)
+*https://www.youtube.com/watch?v=m1gRPEZdKyI*
 
-## 🌫️ Peronda İlk Adım: Sisli Sabah ve Gar Atmosferi
+## Peronda İlk Adım: Sisli Sabah ve Gar Atmosferi
 
 Sabahın erken saatlerinde istasyona adım attığımda, peronu kaplayan serin sis ve havadaki hafif kömür kokusu beni karşıladı. Gar saatindeki sarı pirinç ibreler tam kalkış vaktini gösterirken, devasa lokomotif çelik bir dev gibi ritmik tıslamalarla nefes alıp veriyordu. Ağır meşe kaplamalı vagon kapısını açıp kompartımana adım attığımda, cilalı maunun rayhası ve pelüş koltukların zarafeti beni doğrudan demiryolunun altın çağına götürdü.
 
 Kondüktörün gümüş düdüğü istasyon tavanında yankılandı ve tren ilk sarsıntıyla ileriye doğru süzülmeye başladı. Çelik tekerleklerin raylarla buluştuğu o tanıdık melodi başladığında, modern dünyanın tüm telaşını geride bıraktığımı biliyordum.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1795097499.jpg)
-*By Lectrician2 - Own work, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/109428660*
-
----
+![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1796124571.jpg)
 
 ## 🏔️ Durak Durak Keşif: Vadiler, Köprüler ve Dağ Geçitleri
 
@@ -47,7 +45,7 @@ Kondüktörün gümüş düdüğü istasyon tavanında yankılandı ve tren ilk 
 
 Tren kentin banliyölerini hızla geride bırakıp yemyeşil nehir yataklarını takip eden dar boğazlara girdi. Vadinin tabanında coşkuyla akan dağ nehirleri, rayların hemen birkaç metre aşağısında köpürerek akarken, pencerelerden süzülen sabah ışığı kompartıman duvarlarında dans ediyordu.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1795952648.jpg)
+![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1796125302.jpg)
 
 ### 2. Efsanevi Viyadük ve Mühendislik Zaferi
 
@@ -57,10 +55,7 @@ Rotanın en kritik dönüm noktasına geldiğimizde tren hızını hafifçe kest
 
 Tırmanış devam ettikçe bitki örtüsü yerini sarp kayalıklara ve buzul göllerine bıraktı. Tren en yüksek rakımlı zirve istasyonunda durduğunda, yüzüme çarpan buzul rüzgarı ve bembeyaz karlı zirveler yolculuğun zirve noktasını oluşturdu.
 
-![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1795097325.jpg)
-*By Lectrician2 - Own work, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/Special:Redirect/page/109428660*
-
----
+![Demiryolu Gezisi Fotoğrafı](content/routes/california-zephyr-1795090986/images/ai-ref-1796125333.jpg)
 
 ## 📜 Rayların Arkasındaki Tarih & Gizemli Hikayeler
 
